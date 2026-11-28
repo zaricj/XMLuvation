@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "xmluvation",
+  "version": "1.5.0",
+  "description": "C++/Qt 6 port of XMLuvation (XPath search over XML folders with CSV export).",
+  "dependencies": [
+    {
+      "name": "libxml2",
+      "default-features": false,
+      "features": ["iconv", "zlib"]
+    }
+  ]
+}
