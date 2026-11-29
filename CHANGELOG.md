@@ -4,6 +4,56 @@ All notable changes to XMLuvation are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.1] - 2026-11-29
+
+This release fixes CSV exports where values could end up on the wrong row, and file
+conversions that changed values.
+
+### Fixed
+
+#### XPath CSV export
+
+- **One row per element, also with predicates.** XPaths that start with the same path,
+  for example `//filter[@id='145' or @id='128']/a/@type` and
+  `//filter[@id='145' or @id='128']/ancestor::node[1]/@name`, are now evaluated per
+  element. Before, any `[...]` in an XPath made the export pair the first match of every
+  column, then the second, and so on, so a missing attribute or two filters in the same
+  node moved values onto other rows.
+- **No matches are dropped.** When one element has several matches, each match gets its
+  own row; a column with a single value for that element repeats it on each of those
+  rows. Before, only the first match per element was exported.
+- **Warning when rows may not line up.** If matches can only be paired by position (the
+  XPaths share no common path and return different numbers of matches), the export
+  summary now says so and lists the files. Use a common path or enable "Group matches
+  into one row per file" for those exports.
+- XPaths such as `/root//x/text()` and `/root//y/text()` no longer fail on every file.
+
+#### Conversion and Excel
+
+- Converting a CSV to Excel, JSON or other formats keeps values exactly as written:
+  `007` stays `007`, `1.50` stays `1.50`, and long IDs are no longer rounded. Columns
+  that only hold plain numbers are still written as numbers.
+- Text that starts with `=` is written to Excel as text, not as a formula.
+
+#### XPath workspace
+
+- Removing an XPath expression also removes its CSV header when headers and expressions
+  pair up one to one. "Remove All" now also clears a header of a single character.
+
+### Changed
+
+#### Presets
+
+- **GetAutoNumberSystemWide**: every XPath starts with the same filter path, so each
+  autonumber filter is one row. "Profil Aktiv?" is now the profile's own `active` flag.
+- **Lobster All Filter Evaluation**: field and node names now belong to the filter on the
+  same row.
+- **Lobster Profiles with Folder Group**: now finds the profiles (the XPaths start with
+  `/datawizardprofile/` instead of `./datawizardprofile/`).
+
+Presets are stored in `config/config.json` in the installation folder. If you keep your
+existing configuration file when updating, change these presets there to get the fixes.
+
 ## [1.5.0] - 2026-11-10
 
 This release adds an XML tools page, rebuilds the CSV compare around a side-by-side
@@ -103,4 +153,5 @@ A new page in the sidebar (Ctrl+2) with two tools:
 Earlier releases are tagged in the repository (`xmluvation-1.4.0`, `xmluvation-1.3.2`,
 `xmluvation-1.1.0`, `xmluvation-1.0.4`).
 
-[1.5.0]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.4.0...HEAD
+[1.5.1]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.5.0...HEAD
+[1.5.0]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.4.0...xmluvation-1.5.0
