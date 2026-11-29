@@ -74,10 +74,27 @@ def test_remove_and_presets(settings: SettingsStore) -> None:
     assert vm.headers_text == "A, B"
     vm.remove_at(0)
     assert vm.expressions == ["//b/@y"] and logs[-1] == "Removed item: //a/@x at row 0"
+    assert vm.headers_text == "B"  # the removed expression's header goes with it
     vm.remove_at(-1)
     assert logs[-1] == "No item selected to delete."
     vm.remove_all()
     assert vm.expressions == [] and vm.headers_text == ""
+
+
+def test_remove_keeps_headers_that_do_not_pair_up(settings: SettingsStore) -> None:
+    vm = XPathWorkspaceViewModel(settings)
+    logs = _collect(vm.log_appended)
+    vm.apply_preset(XPathPreset("P", ("//a/@x", "//b/@y"), ("A", "B", "C")))
+    vm.remove_at(1)
+    assert vm.headers_text == "A, B, C"
+    assert "left unchanged" in logs[-1]
+
+
+def test_remove_all_clears_a_one_letter_header(settings: SettingsStore) -> None:
+    vm = XPathWorkspaceViewModel(settings)
+    vm.apply_preset(XPathPreset("P", ("//a/@x",), ("A",)))
+    vm.remove_all()
+    assert vm.headers_text == ""
 
 
 def test_recent_keeps_ten_newest(settings: SettingsStore) -> None:

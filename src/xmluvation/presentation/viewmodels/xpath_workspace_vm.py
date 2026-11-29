@@ -104,8 +104,17 @@ class XPathWorkspaceViewModel(ViewModel):
             self.log_appended.emit("No item selected to delete.")
             return
         removed = self._expressions[row]
+        headers = parse_headers(self._headers_text)
         self._set_expressions(self._expressions[:row] + self._expressions[row + 1 :])
         self.log_appended.emit(f"Removed item: {removed} at row {row}")
+        if len(headers) == len(self._expressions) + 1:
+            # Headers pair with expressions by position: drop the removed one's header.
+            self._set_headers(", ".join(headers[:row] + headers[row + 1 :]))
+        elif headers:
+            self.log_appended.emit(
+                "The CSV headers did not match the expressions one to one, so they were "
+                "left unchanged. Please check them before exporting."
+            )
 
     def remove_all(self) -> None:
         if not self._expressions:
@@ -113,7 +122,7 @@ class XPathWorkspaceViewModel(ViewModel):
             return
         self._set_expressions([])
         self.log_replaced.emit("Deleted all items from the list.")
-        if len(self._headers_text) > 1:
+        if self._headers_text:
             self._set_headers("")
 
     def apply_preset(self, preset: XPathPreset) -> None:

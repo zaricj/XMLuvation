@@ -80,6 +80,116 @@ def test_count_function_is_supported(tmp_path: Path) -> None:
     assert not result.errors
 
 
+@pytest.mark.parametrize("group", [False, True])
+def test_descendant_steps_after_a_common_path_are_exported(tmp_path: Path, group: bool) -> None:
+    # "/root//x" and "/root//y" share "/root/", which must not become a (broken) row anchor.
+    (tmp_path / "a.xml").write_text(
+        "<root><g><x>1</x><y>a</y></g><g><x>2</x><y>b</y></g></root>", encoding="utf-8"
+    )
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _spec(tmp_path, out, ["/root//x/text()", "/root//y/text()"], ["X", "Y"], group),
+        NullReporter(),
+        CancellationToken(),
+    )
+    assert not result.errors
+    expected = ["a,1; 2,a; b"] if group else ["a,1,a", "a,2,b"]
+    assert out.read_text(encoding="utf-8").splitlines() == ["Filename,X,Y", *expected]
+
+
+_PROFILE = """<datawizardprofile><active>true</active>
+  <node name="N1"><field name="F1">
+    <filter id="128" description="auto(a,b)"><a type="constant" fieldconstant="A1"/></filter>
+    <filter id="9" description="other"><a fieldconstant="X"/></filter>
+  </field>
+  <field name="F2">
+    <filter id="145" description="auto(a,b,c,d)"><a type="constant" fieldconstant="A2"/>
+      <b fieldconstant="1"/><c fieldconstant="99"/></filter>
+    <filter id="145" description="auto(a,b,c,d)"><a type="variable" fieldconstant="A3"/>
+      <b fieldconstant="2"/></filter>
+  </field></node>
+  <node name="N2"><response><active>false</active></response></node>
+</datawizardprofile>"""
+
+
+def _export(folder: Path, out: Path, xpaths: list[str], group: bool = False):
+    headers = [f"H{i}" for i in range(len(xpaths))]
+    spec = _spec(folder, out, xpaths, headers, group)
+    result = run_export(spec, NullReporter(), CancellationToken())
+    return result, out.read_text(encoding="utf-8").splitlines()[1:]
+
+
+def test_filters_with_predicates_get_one_row_each(tmp_path: Path) -> None:
+    # Missing <b>/<c>, two filters in one field and a nested <active> must not shift values.
+    (tmp_path / "p.xml").write_text(_PROFILE, encoding="utf-8")
+    f = "//filter[@id='145' or @id='128']"
+    xpaths = [
+        f + "/a/@fieldconstant",
+        f + "/b/@fieldconstant",
+        f + "/c/@fieldconstant",
+        f + "/ancestor::field[1]/@name",
+        f + "/ancestor::node[1]/@name",
+        f + "/ancestor::datawizardprofile/active/text()",
+    ]
+    result, rows = _export(tmp_path, tmp_path / "o.csv", xpaths)
+    assert rows == ["p,A1,,,F1,N1,true", "p,A2,1,99,F2,N1,true", "p,A3,2,,F2,N1,true"]
+    assert not result.errors
+    assert not result.unaligned_files
+
+
+def test_several_matches_under_one_anchor_are_all_kept(tmp_path: Path) -> None:
+    # One <g> with three <x>: three rows; the single <name> repeats on each of them.
+    (tmp_path / "a.xml").write_text(
+        "<r><g><name>G1</name><x>1</x><x>2</x><x>3</x></g><g><name>G2</name><x>4</x></g>"
+        "<g><name>G3</name></g></r>",
+        encoding="utf-8",
+    )
+    result, rows = _export(tmp_path, tmp_path / "o.csv", ["/r/g/name/text()", "/r/g/x/text()"])
+    assert rows == ["a,G1,1", "a,G1,2", "a,G1,3", "a,G2,4", "a,G3,"]
+    assert result.total_matches == 7  # repeated values are not counted twice
+    assert not result.unaligned_files
+
+
+def test_multi_match_columns_of_different_length_are_kept_and_flagged(tmp_path: Path) -> None:
+    (tmp_path / "a.xml").write_text(
+        "<r><g><x>1</x><x>2</x><x>3</x><y>a</y><y>b</y></g></r>", encoding="utf-8"
+    )
+    result, rows = _export(tmp_path, tmp_path / "o.csv", ["/r/g/x/text()", "/r/g/y/text()"])
+    assert rows == ["a,1,a", "a,2,b", "a,3,"]
+    assert result.unaligned_files == ["a.xml"]
+    assert "may not belong together" in summary_text(result)
+
+
+def test_unanchored_unequal_columns_are_flagged(tmp_path: Path) -> None:
+    (tmp_path / "a.xml").write_text("<r><a x='1'/><a x='2'/><b y='3'/></r>", encoding="utf-8")
+    result, rows = _export(tmp_path, tmp_path / "o.csv", ["//a/@x", "//b/@y"])
+    assert rows == ["a,1,3", "a,2,"]  # positional pairing (unchanged), but now reported
+    assert result.unaligned_files == ["a.xml"]
+    grouped, _ = _export(tmp_path, tmp_path / "g.csv", ["//a/@x", "//b/@y"], group=True)
+    assert not grouped.unaligned_files
+
+
+def test_profile_overview_with_absolute_paths(tmp_path: Path, profiles_dir: Path) -> None:
+    # The "Lobster Profiles with Folder Group" preset: XPaths are evaluated with the root
+    # element as context, so they start at "/datawizardprofile", not "./datawizardprofile".
+    xpaths = [
+        "/datawizardprofile/@name",
+        "/datawizardprofile/id/text()",
+        "/datawizardprofile/active/text()",
+        "/datawizardprofile/path_of_group/text()",
+    ]
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _spec(profiles_dir, out, xpaths, ["Profilname", "Profil ID", "Ist Aktiv?", "Group"], False),
+        NullReporter(),
+        CancellationToken(),
+    )
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "Filename,Profilname,Profil ID,Ist Aktiv?,Group"
+    assert "Profile_Alpha,Profile_Alpha,101,true,Group/Alpha" in lines
+    assert result.files_with_matches >= 2
+
+
 def test_locked_output_raises_instead_of_hanging(tmp_path: Path, profiles_dir: Path) -> None:
     out = tmp_path / "locked.csv"
     out.write_text("", encoding="utf-8")

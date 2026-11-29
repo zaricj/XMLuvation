@@ -101,7 +101,9 @@ def _write_excel(df: pd.DataFrame, target: Path, write_index: bool) -> None:
             title="Too large for Excel",
         )
     sheet = excel_sheet_name(target)
-    with pd.ExcelWriter(target, engine="xlsxwriter") as writer:
+    # Cells are data: text such as "=A1+1" must stay text, not become a live formula.
+    options = {"strings_to_formulas": False}
+    with pd.ExcelWriter(target, engine="xlsxwriter", engine_kwargs={"options": options}) as writer:
         df.to_excel(writer, sheet_name=sheet, index=write_index)
         worksheet = writer.sheets[sheet]
         settings = [{"header": str(col)} for col in df.columns]

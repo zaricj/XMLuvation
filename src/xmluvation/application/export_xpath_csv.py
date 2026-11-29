@@ -198,6 +198,8 @@ def _collect(
     for message in outcome.errors:
         log.warning("%s: %s", path.name, message)
         result.errors.append(FileError(path.name, message))
+    if outcome.unaligned and outcome.rows:
+        result.unaligned_files.append(path.name)
     if outcome.rows:
         writer.writerows(outcome.rows)
         result.rows_written += len(outcome.rows)
@@ -219,6 +221,17 @@ def summary_text(result: ExportResult, max_errors: int = 20) -> str:
         f"Output saved: {result.output}",
         f"Elapsed time: {result.elapsed_seconds:.2f} seconds",
     ]
+    if result.unaligned_files:
+        count = len(result.unaligned_files)
+        lines.append(
+            f"Warning: in {count} file(s) the XPaths returned different numbers of matches "
+            "that could only be paired by position, so the values on one row may not "
+            "belong together. Start every XPath with the same element path (for example "
+            "//filter[@id='1']/...) or enable 'Group matches into one row per file'."
+        )
+        lines.extend(f"  {name}" for name in result.unaligned_files[:max_errors])
+        if count > max_errors:
+            lines.append(f"  ... and {count - max_errors} more")
     if result.errors:
         lines.append(f"Errors encountered: {len(result.errors)}")
         lines.extend(f"  {e.file_name}: {e.message}" for e in result.errors[:max_errors])
