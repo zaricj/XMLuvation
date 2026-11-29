@@ -80,6 +80,7 @@ class ExportResult:
     elapsed_seconds: float = 0.0
     cancelled: bool = False
     errors: list[FileError] = field(default_factory=list)
+    unaligned_files: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

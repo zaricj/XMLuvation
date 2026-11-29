@@ -18,8 +18,8 @@
             "xpath_expression": [
                 "//field/filter/@id",
                 "//field/filter/@description",
-                "//field[filter]/@name",
-                "//node[filter]/@name"
+                "//field/filter/ancestor::field[1]/@name",
+                "//field/filter/ancestor::node[1]/@name"
             ],
             "csv_header": [
                 "Funktion ID",
@@ -96,10 +96,10 @@
         },
         "Lobster Profiles with Folder Group": {
             "xpath_expression": [
-                "./datawizardprofile[@name]/@name",
-                "./datawizardprofile/id/text()",
-                "./datawizardprofile/active/text()",
-                "./datawizardprofile/path_of_group/text()"
+                "/datawizardprofile/@name",
+                "/datawizardprofile/id/text()",
+                "/datawizardprofile/active/text()",
+                "/datawizardprofile/path_of_group/text()"
             ],
             "csv_header": [
                 "Profilname",
@@ -127,14 +127,14 @@
         "GetAutoNumberSystemWide": {
             "xpath_expression": [
                 "//filter[@id='145' or @id='128']/@description",
-                "//filter[@id='145' or @id='128']/a/@type\n",
-                "//filter[@id='145' or @id='128']/a/@fieldconstant\n",
-                "//filter[@id='145' or @id='128']/b/@fieldconstant\n",
-                "//filter[@id='145']/c/@fieldconstant\n",
-                "//filter[@id='145']/d/@fieldconstant\n",
-                "//filter[@id='128' or @id='145']/ancestor::field[1]/@name\n",
-                "//filter[@id='128' or @id='145']/ancestor::node[1]/@name\n",
-                "//active/text()\n"
+                "//filter[@id='145' or @id='128']/a/@type",
+                "//filter[@id='145' or @id='128']/a/@fieldconstant",
+                "//filter[@id='145' or @id='128']/b/@fieldconstant",
+                "//filter[@id='145' or @id='128']/c/@fieldconstant",
+                "//filter[@id='145' or @id='128']/d/@fieldconstant",
+                "//filter[@id='145' or @id='128']/ancestor::field[1]/@name",
+                "//filter[@id='145' or @id='128']/ancestor::node[1]/@name",
+                "//filter[@id='145' or @id='128']/ancestor::datawizardprofile/active/text()"
             ],
             "csv_header": [
                 "Funktion Name",

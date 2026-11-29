@@ -13,6 +13,7 @@ from xmluvation.domain.xpath_text import (
     is_value_xpath,
     parse_headers,
     smart_split,
+    split_steps,
 )
 
 
@@ -30,6 +31,45 @@ def test_find_row_anchor_matches_legacy(golden_cases: dict) -> None:
         else:
             assert anchor is not None
             assert [anchor.anchor, anchor.relative] == legacy[name], name
+
+
+@pytest.mark.parametrize(
+    ("xpath", "expected"),
+    [
+        ("/a/b/@c", ["", "a", "b", "@c"]),
+        ("//a[@x='1/2']/b", ["", "", "a[@x='1/2']", "b"]),
+        ('//a[b/c="]"]/@d', ["", "", 'a[b/c="]"]', "@d"]),
+        (
+            "//a[@x='1' or @y]/ancestor::f[1]/@n",
+            ["", "", "a[@x='1' or @y]", "ancestor::f[1]", "@n"],
+        ),
+        ("//a | //b", None),
+        ("//a[@x='1' | 'b']/@y", ["", "", "a[@x='1' | 'b']", "@y"]),
+        ("//a[@x/@y", None),
+        ("//a]/@y", None),
+    ],
+)
+def test_split_steps(xpath: str, expected: list[str] | None) -> None:
+    assert split_steps(xpath) == expected
+
+
+def test_row_anchor_with_predicates() -> None:
+    f = "//filter[@id='145' or @id='128']"
+    relatives = ["a/@type", "c/@fieldconstant", "ancestor::node[1]/@name"]
+    anchor = find_row_anchor([f"{f}/{r}" for r in relatives])
+    assert anchor is not None
+    assert anchor.anchor == f
+    assert list(anchor.relative.values()) == relatives
+
+
+def test_no_row_anchor_when_predicates_differ_or_for_unions() -> None:
+    assert find_row_anchor(["//a[@x='1']/@y", "//a[@x='2']/@y"]) is None
+    assert find_row_anchor(["/r/a/@x | /r/b/@x", "/r/a/@y"]) is None
+
+
+def test_no_row_anchor_that_ends_inside_a_descendant_step() -> None:
+    # The shared part "/root/" is not a valid XPath on its own.
+    assert find_row_anchor(["/root//x/text()", "/root//y/text()"]) is None
 
 
 @pytest.mark.parametrize(

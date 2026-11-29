@@ -59,15 +59,56 @@ class RowAnchor:
     relative: dict[str, str]
 
 
-def find_row_anchor(xpaths: Sequence[str]) -> RowAnchor | None:
-    """Find the common leading path of value XPaths (only for simple paths without predicates).
+def split_steps(xpath: str) -> list[str] | None:
+    """Split a location path on ``/`` outside predicates, quotes and parentheses.
 
-    Evaluating every column relative to the same anchor element keeps cells of one
-    element on the same row and leaves ``""`` where an element lacks a node.
+    ``"//a[@x='1/2']/b"`` -> ``["", "", "a[@x='1/2']", "b"]``. Returns ``None`` for
+    expressions that are not a single location path (a top-level union ``|``) or
+    whose brackets/quotes do not balance.
     """
-    if len(xpaths) < 2 or any("[" in x for x in xpaths):
+    steps: list[str] = []
+    current: list[str] = []
+    quote = ""
+    depth = 0
+    for char in xpath:
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif depth == 0 and char == "|":
+            return None
+        elif depth == 0 and char == "/":
+            steps.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    if quote or depth:
         return None
-    parts = [x.strip().split("/") for x in xpaths]
+    steps.append("".join(current))
+    return steps
+
+
+def find_row_anchor(xpaths: Sequence[str]) -> RowAnchor | None:
+    """Find the common leading element path of value XPaths.
+
+    Evaluating every column relative to the same anchor element keeps the cells of one
+    element together and leaves ``""`` where an element lacks a node. Steps may carry
+    predicates (``//filter[@id='1']/a/@x``); splitting at a step boundary does not change
+    which nodes are selected, only that they are grouped per anchor element.
+    """
+    if len(xpaths) < 2:
+        return None
+    split = [split_steps(x.strip()) for x in xpaths]
+    if any(s is None for s in split):
+        return None
+    parts = [s for s in split if s is not None]
     common: list[str] = []
     for segments in zip(*parts, strict=False):
         if len(set(segments)) != 1:
@@ -75,6 +116,10 @@ def find_row_anchor(xpaths: Sequence[str]) -> RowAnchor | None:
         common.append(segments[0])
     anchor = "/".join(common)
     if not anchor.strip("/") or any(len(p) <= len(common) for p in parts):
+        return None
+    if common[-1] == "":
+        # The common part ends inside a "//" ("/root//x" and "/root//y" share "/root/"),
+        # which is not a valid expression on its own.
         return None
     relative = {x: "/".join(p[len(common) :]) for x, p in zip(xpaths, parts, strict=True)}
     if any(r.startswith("/") or not r for r in relative.values()):

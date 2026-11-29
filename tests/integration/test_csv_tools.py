@@ -156,11 +156,32 @@ def test_converted_files_convert_back_to_the_same_csv(tmp_path: Path, fmt: str, 
     lines = back.output.read_bytes().decode("utf-8-sig").split("\r\n")
     prefix = INDEX_HEADER[fmt] if index else ""
     assert lines[0] == f"{prefix}Name;ID;Price"
-    # Reading the CSV infers types (007 -> 7); every format then keeps the cell text.
-    rows = ["Müller;7;1.75", "Smith;8;2.25"]
+    # "007" keeps its leading zero (the ID column stays text); every format keeps the text.
+    rows = ["Müller;007;1.75", "Smith;8;2.25"]
     if prefix:
         rows = [f"{number};{row}" for number, row in enumerate(rows, 1)]
     assert lines[1:] == [*rows, ""]
+
+
+def test_conversion_keeps_ids_exact_and_numbers_numeric(tmp_path: Path) -> None:
+    src = _write(
+        tmp_path / "ids.csv",
+        "Code,Big,Amount,Count,Note\n007,12345678901234567890,1.50,3,\n010,1,2.25,,x\n",
+    )
+    out = convert_csv(str(src), "JSON", False, NullReporter()).output
+    assert json.loads(out.read_text(encoding="utf-8")) == [
+        {"Code": "007", "Big": "12345678901234567890", "Amount": "1.50", "Count": 3, "Note": ""},
+        {"Code": "010", "Big": "1", "Amount": "2.25", "Count": None, "Note": "x"},
+    ]
+
+
+def test_excel_keeps_text_that_looks_like_a_formula(tmp_path: Path) -> None:
+    import openpyxl
+
+    src = _write(tmp_path / "f.csv", 'A,B\n=1+1,"=HYPERLINK(""x"")"\n')
+    book = openpyxl.load_workbook(convert_csv(str(src), "EXCEL", False, NullReporter()).output)
+    cells = book.active["A2"], book.active["B2"]
+    assert [(c.data_type, c.value) for c in cells] == [("s", "=1+1"), ("s", '=HYPERLINK("x")')]
 
 
 def test_csv_output_with_index_counts_from_one(tmp_path: Path) -> None:

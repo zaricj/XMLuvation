@@ -263,22 +263,55 @@ def drop_column(path: Path, index: int, expected_name: str) -> None:
     rewrite_columns(path, path, keep, header)
 
 
+# A number whose text survives a round trip through float/int unchanged: no leading
+# zeros ("007"), no trailing fraction zeros ("1.50"), no exponent or sign other than "-".
+_LOSSLESS_NUMBER = r"-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?"
+_MAX_EXACT_DIGITS = 15  # Excel and float64 keep 15 significant digits exactly
+
+
+def _lossless_numbers(df: pd.DataFrame) -> pd.DataFrame:
+    """Turn text columns into numbers where that changes no value; others stay text.
+
+    Columns with IDs such as ``007`` or ``12345678901234567890`` keep their exact text,
+    while plain number columns are still written as numbers (Excel, JSON).
+    """
+    for name in df.columns:
+        column = df[name]
+        filled = column[column != ""]
+        if filled.empty or not filled.str.fullmatch(_LOSSLESS_NUMBER).all():
+            continue
+        if filled.str.count(r"\d").max() > _MAX_EXACT_DIGITS:
+            continue
+        values = column.where(column != "")  # empty cells -> missing
+        is_integer = not filled.str.contains(".", regex=False).any()
+        df[name] = pd.to_numeric(values).astype("Int64" if is_integer else "float64")
+    return df
+
+
 def load_dataframe(path: Path, delimiter: str) -> pd.DataFrame:
-    """Read a CSV for conversion: fast C engine first, tolerant Python engine as fallback."""
+    """Read a CSV for conversion: fast C engine first, tolerant Python engine as fallback.
+
+    Cells are read as text; only columns that convert to numbers without changing any
+    value become numeric (see :func:`_lossless_numbers`).
+    """
     last_error: Exception | None = None
     for encoding in ("utf-8-sig", "latin-1"):
         for engine in ("c", "python"):
             try:
-                return pd.read_csv(
+                df = pd.read_csv(
                     path,
                     sep=delimiter,
                     encoding=encoding,
                     engine=engine,
                     quotechar='"',
                     skipinitialspace=True,
+                    dtype=str,
+                    keep_default_na=False,
                 )
             except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as exc:
                 last_error = exc
+                continue
+            return _lossless_numbers(df)
     raise CsvReadError(f"Unable to read the CSV file with delimiter '{delimiter}': {last_error}")
 
 

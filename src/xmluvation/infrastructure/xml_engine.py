@@ -101,6 +101,7 @@ class FileOutcome:
     rows: list[dict[str, str]] = field(default_factory=list)
     total_matches: int = 0
     errors: list[str] = field(default_factory=list)
+    unaligned: bool = False  # ungrouped rows were paired by position with unequal match counts
 
 
 def parse_for_export(path: Path) -> etree._Element:
@@ -157,21 +158,17 @@ def _evaluate_columns(
     relative: dict[str, str] = {}
     if not group_matches:
         anchor = find_row_anchor([x for x in xpaths if is_value_xpath(x)])
-        if anchor is not None:
+        if anchor is not None and _compiles(anchor.anchor, cache):
             found = _evaluate(cache.get(anchor.anchor), root, anchor.anchor, outcome.errors)
             row_elements = list(found) if isinstance(found, list) else []
             relative = anchor.relative
 
+    anchored = _anchored_values(row_elements, xpaths, relative, cache, outcome)
     columns: list[ColumnValues] = []
     for xpath, header in zip(xpaths, headers, strict=True):
         if is_value_xpath(xpath):
-            if row_elements and xpath in relative:
-                rel = cache.get(relative[xpath])
-                values = []
-                for element in row_elements:
-                    found = _evaluate(rel, element, relative[xpath], outcome.errors)
-                    values.append(format_match_value(found[0]) if found else "")
-                match_total = sum(1 for v in values if v)
+            if xpath in anchored:
+                values, match_total = anchored[xpath]
             else:
                 matches = _evaluate(cache.get(xpath), root, xpath, outcome.errors)
                 values = [format_match_value(m) for m in _as_list(matches)]
@@ -180,7 +177,55 @@ def _evaluate_columns(
         else:
             matches = _evaluate(cache.get(xpath), root, xpath, outcome.errors)
             columns.append(ColumnValues(header, False, (), _match_count(matches, xpath, outcome)))
+    if not group_matches and not anchored:
+        lengths = {len(c.values) for c in columns if c.is_value_column and c.values}
+        # Matches are paired by position; with different counts that pairing is a guess.
+        outcome.unaligned = len(lengths) > 1
     return columns
+
+
+def _anchored_values(
+    row_elements: Sequence[Any],
+    xpaths: Sequence[str],
+    relative: dict[str, str],
+    cache: XPathCache,
+    outcome: FileOutcome,
+) -> dict[str, tuple[list[str], int]]:
+    """Column values for an anchored export: one block of rows per anchor element.
+
+    A block has as many rows as the column with the most matches under that element, so
+    no match is dropped and none moves to another element's rows. A column with a single
+    match repeats it on every row of the block; other columns pad the block with ``""``.
+    Returns ``{xpath: (values, match_total)}`` for the anchored XPaths.
+    """
+    if not row_elements:
+        return {}
+    anchored = [x for x in dict.fromkeys(xpaths) if x in relative]
+    values: dict[str, list[str]] = {x: [] for x in anchored}
+    totals = dict.fromkeys(anchored, 0)
+    for element in row_elements:
+        found: dict[str, list[str]] = {}
+        for x in anchored:
+            matches = _evaluate(cache.get(relative[x]), element, relative[x], outcome.errors)
+            found[x] = [format_match_value(m) for m in _as_list(matches)]
+        size = max([1, *(len(v) for v in found.values())])
+        if len({len(v) for v in found.values() if len(v) > 1}) > 1:
+            outcome.unaligned = True  # several multi-match columns, paired by position
+        for x, matches in found.items():
+            totals[x] += sum(1 for v in matches if v)
+            block = matches * size if len(matches) == 1 else matches + [""] * (size - len(matches))
+            values[x].extend(block)
+    return {x: (values[x], totals[x]) for x in anchored}
+
+
+def _compiles(expression: str, cache: XPathCache) -> bool:
+    """False if a derived expression (a row anchor) is not valid XPath: export without it."""
+    try:
+        cache.get(expression)
+    except InvalidXPathError:
+        log.warning("Row anchor %r is not a valid XPath; exporting without it", expression)
+        return False
+    return True
 
 
 def _as_list(result: Any) -> list[Any]:
