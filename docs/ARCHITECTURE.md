@@ -61,6 +61,11 @@ tools/regen_ui.py              regenerate presentation/generated after editing .
   file-name order. There is no writer thread or queue. Files in flight are limited to
   `2 × workers` **and** to `INFLIGHT_BYTES_BUDGET` (256 MiB) of source XML, so a
   multi-gigabyte file is parsed alone instead of next to 31 others.
+* With "Also save as Excel", the same thread also streams every row into
+  `<output>.xlsx` (`infrastructure/excel_report.py`, xlsxwriter `constant_memory`, all
+  cells as text); the Info and Errors sheets are added when it is closed. The workbook is
+  opened for writing before the search starts so a file locked by Excel fails early, and
+  it is deleted if the export fails (a cancelled export keeps it, like the CSV).
 * Table loading and filtering, and XML inspection, take the task's cancellation token.
 * Closing the window cancels all tasks and waits up to 5 s (`TaskRunner.shutdown`).
 
@@ -122,8 +127,8 @@ tools/regen_ui.py              regenerate presentation/generated after editing .
 ## UI structure and themes
 
 * The main window is a sidebar (`list_widget_navigation`) driving `stacked_pages`
-  (Extract, XML tools, CSV tools, Table viewer), with a bottom `dock_output` holding one
-  log per tool page. Ctrl+1–4 switch pages; Ctrl+J toggles the output dock.
+  (Extract, XML tools, CSV tools, Utilities, Table viewer), with a bottom `dock_output`
+  holding one log per tool page. Ctrl+1–5 switch pages; Ctrl+J toggles the output dock.
 * Sections are `QFrame` cards. Widgets carry a dynamic `role` property (`card`,
   `card-title`, `hint`, `field-label`, `primary`, `accent`, `danger`, `flat`, `nav`, …)
   that the style sheets select on, so the `.ui` files contain no inline styles or fonts.
@@ -133,8 +138,8 @@ tools/regen_ui.py              regenerate presentation/generated after editing .
   JSON records/rows/columns, first pipe table; every cell read as text). A CSV result is
   written like the reports (UTF-8 with BOM, CRLF, comma unless a delimiter is set) and
   never overwrites an existing file. Split (`application/csv_split.py`), Compare
-  (`application/csv_compare.py`), Columns (`save_column_edits` in `csv_tools.py`),
-  Profile clean-up and Hex → decimal. Split and Columns stream rows through
+  (`application/csv_compare.py`) and Columns (`save_column_edits` in `csv_tools.py`).
+  Split and Columns stream rows through
   `csv_io.csv_rows` and keep each cell's exact text plus the delimiter, encoding and BOM.
   No tool overwrites an existing file unless asked to (`application/output_paths.py`);
   the exception is the report of a CSV or XML compare, which replaces the report of the
@@ -180,7 +185,12 @@ tools/regen_ui.py              regenerate presentation/generated after editing .
     declaration (`xml_diff.read_text`); files over 16 MB are not shown side by side.
     Backgrounds are painted per visible row, so large files stay responsive. Colors
     come from `qproperty-*` in the theme, like `BusyBar`.
-* The CSV and XML tools pages are segmented `QTabWidget`s with one card per tool. Each tool's
+* Utilities: XML clean-up (`application/profile_cleanup.py`, bound through
+  `ProfileCleanupViewModel`; it plans first and deletes only after confirmation) and
+  Hex → decimal (`domain/numbers.py`) and Base64 (`domain/base64_text.py`; both fields
+  convert into each other as you type, guarded so one update does not trigger the
+  other). They are not CSV tools, so they have their own page and output log.
+* The CSV tools, XML tools and Utilities pages are segmented `QTabWidget`s with one card per tool. Each tool's
   action row holds a `BusyBar` (`presentation/widgets/busy_bar.py`, a promoted widget
   in the `.ui`): an indeterminate striped bar that keeps its place in the layout, paints
   nothing while idle, and takes its colors from `qproperty-trackColor`/`stripeColor`.

@@ -3,7 +3,7 @@
 Equivalent to ``python -m xmluvation``.
 """
 
-from xmluvation.app.bootstrap import main
+from src.xmluvation.app.bootstrap import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -283,3 +283,170 @@ def test_inflight_byte_budget_limits_concurrency(tmp_path: Path, monkeypatch) ->
     assert peak == 1
     assert result.rows_written == 6
     assert out.read_text(encoding="utf-8").splitlines()[1:] == [f"f{n},{n}" for n in range(6)]
+
+
+# ---------------------------------------------------------------- Excel copy
+
+
+def _excel_spec(folder: Path, out: Path, xpaths: list[str], headers: list[str], group: bool):
+    return make_spec(str(folder), xpaths, ", ".join(headers), str(out), group, 4, also_excel=True)
+
+
+def _sheet_rows(path: Path, sheet: str) -> list[list[str]]:
+    import openpyxl
+
+    book = openpyxl.load_workbook(path, read_only=True)
+    try:
+        return [
+            ["" if v is None else v for v in row] for row in book[sheet].iter_rows(values_only=True)
+        ]
+    finally:
+        book.close()
+
+
+def test_excel_is_off_by_default(tmp_path: Path, profiles_dir: Path) -> None:
+    out = tmp_path / "out.csv"
+    spec = _spec(profiles_dir, out, ["//field/@name"], ["F"], False)
+    assert spec.excel_output is None
+    result = run_export(spec, NullReporter(), CancellationToken())
+    assert result.excel_output is None
+    assert not out.with_suffix(".xlsx").exists()
+    assert "Excel" not in summary_text(result)
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_excel_copy_has_the_same_rows_as_the_csv(
+    tmp_path: Path, profiles_dir: Path, golden_cases: dict, group: bool
+) -> None:
+    import csv
+
+    case = golden_cases["export"]["all_filters"]
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _excel_spec(profiles_dir, out, case["xpaths"], case["headers"], group),
+        NullReporter(),
+        CancellationToken(),
+    )
+    xlsx = out.with_suffix(".xlsx")
+    assert result.excel_output == xlsx
+    assert result.excel_sheets == 1
+    with out.open(encoding="utf-8", newline="") as handle:
+        csv_rows = list(csv.reader(handle))
+    assert _sheet_rows(xlsx, "Results") == csv_rows
+    assert f"Excel copy saved: {xlsx}" in summary_text(result)
+
+
+def test_excel_keeps_values_as_text(tmp_path: Path) -> None:
+    (tmp_path / "a.xml").write_text("<r><a id='007'/><a id='1.50'/></r>", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    run_export(
+        _excel_spec(tmp_path, out, ["//a/@id"], ["ID"], False), NullReporter(), CancellationToken()
+    )
+    assert _sheet_rows(out.with_suffix(".xlsx"), "Results") == [
+        ["Filename", "ID"],
+        ["a", "007"],
+        ["a", "1.50"],
+    ]
+
+
+def test_excel_info_and_errors_sheets(tmp_path: Path) -> None:
+    (tmp_path / "good.xml").write_text("<r><a id='1'/></r>", encoding="utf-8")
+    (tmp_path / "empty.xml").write_text("", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _excel_spec(tmp_path, out, ["//a/@id", "count(//a)"], ["ID", "As"], False),
+        NullReporter(),
+        CancellationToken(),
+    )
+    xlsx = out.with_suffix(".xlsx")
+    info = dict((row[0], row[1]) for row in _sheet_rows(xlsx, "Info") if row[0])
+    assert info["Status"] == "Completed"
+    assert info["Files processed"] == "2 of 2"
+    assert info["ID"] == "//a/@id"
+    assert info["As Match Count"] == "count(//a)"
+    errors = _sheet_rows(xlsx, "Errors")
+    assert errors[0] == ["File", "Message"]
+    assert [row[0] for row in errors[1:]] == [e.file_name for e in result.errors] == ["empty.xml"]
+
+
+def test_excel_without_errors_has_no_errors_sheet(tmp_path: Path) -> None:
+    import openpyxl
+
+    (tmp_path / "a.xml").write_text("<r><a id='1'/></r>", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    run_export(
+        _excel_spec(tmp_path, out, ["//a/@id"], ["ID"], False), NullReporter(), CancellationToken()
+    )
+    book = openpyxl.load_workbook(out.with_suffix(".xlsx"), read_only=True)
+    assert book.sheetnames == ["Results", "Info"]
+    book.close()
+
+
+def test_excel_continues_on_a_new_sheet_at_the_row_limit(tmp_path: Path, monkeypatch) -> None:
+    from xmluvation.infrastructure import excel_report
+
+    monkeypatch.setattr(excel_report, "EXCEL_MAX_ROWS", 3)  # header + 2 rows per sheet
+    ids = "".join(f"<a id='{n}'/>" for n in range(5))
+    (tmp_path / "a.xml").write_text(f"<r>{ids}</r>", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _excel_spec(tmp_path, out, ["//a/@id"], ["ID"], False), NullReporter(), CancellationToken()
+    )
+    xlsx = out.with_suffix(".xlsx")
+    assert result.excel_sheets == 3
+    assert _sheet_rows(xlsx, "Results") == [["Filename", "ID"], ["a", "0"], ["a", "1"]]
+    assert _sheet_rows(xlsx, "Results (2)") == [["Filename", "ID"], ["a", "2"], ["a", "3"]]
+    assert _sheet_rows(xlsx, "Results (3)") == [["Filename", "ID"], ["a", "4"]]
+    assert "fill 3 sheets" in summary_text(result)
+
+
+def test_excel_cuts_overlong_cells_and_says_so(tmp_path: Path) -> None:
+    long_text = "x" * 40_000
+    (tmp_path / "a.xml").write_text(f"<r><a>{long_text}</a></r>", encoding="utf-8")
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _excel_spec(tmp_path, out, ["//a/text()"], ["A"], False),
+        NullReporter(),
+        CancellationToken(),
+    )
+    assert result.excel_truncated_cells == 1
+    assert len(_sheet_rows(out.with_suffix(".xlsx"), "Results")[1][1]) == 32_767
+    assert long_text in out.read_text(encoding="utf-8")  # the CSV keeps the full text
+    assert "cut to Excel's limit" in summary_text(result)
+
+
+def test_locked_excel_output_fails_before_searching(tmp_path: Path, profiles_dir: Path) -> None:
+    out = tmp_path / "out.csv"
+    xlsx = out.with_suffix(".xlsx")
+    xlsx.write_bytes(b"")
+    os.chmod(xlsx, stat.S_IREAD)
+    try:
+        with pytest.raises(OutputFileError):
+            run_export(
+                _excel_spec(profiles_dir, out, ["//field/@name"], ["F"], False),
+                NullReporter(),
+                CancellationToken(),
+            )
+    finally:
+        os.chmod(xlsx, stat.S_IWRITE | stat.S_IREAD)
+
+
+def test_cancelled_export_still_saves_the_excel_copy(tmp_path: Path) -> None:
+    for i in range(200):
+        (tmp_path / f"f{i:03}.xml").write_text(f"<r><a id='{i}'/></r>", encoding="utf-8")
+    token = CancellationToken()
+
+    class CancelAfterFirst(NullReporter):
+        def progress(self, done: int, total: int, text: str = "") -> None:
+            token.cancel()
+
+    out = tmp_path / "out.csv"
+    result = run_export(
+        _excel_spec(tmp_path, out, ["//a/@id"], ["ID"], False), CancelAfterFirst(), token
+    )
+    assert result.cancelled
+    xlsx = out.with_suffix(".xlsx")
+    rows = _sheet_rows(xlsx, "Results")
+    assert len(rows) - 1 == result.rows_written
+    info = dict((row[0], row[1]) for row in _sheet_rows(xlsx, "Info") if row[0])
+    assert info["Status"] == "Cancelled by user"

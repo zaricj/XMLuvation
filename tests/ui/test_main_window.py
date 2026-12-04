@@ -8,7 +8,12 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
 
 from xmluvation.infrastructure.settings_store import SettingsStore
-from xmluvation.presentation.views.main_window import PAGE_CSV_TOOLS, PAGE_TABLE, PAGE_XML_TOOLS
+from xmluvation.presentation.views.main_window import (
+    PAGE_CSV_TOOLS,
+    PAGE_TABLE,
+    PAGE_UTILITIES,
+    PAGE_XML_TOOLS,
+)
 
 
 def test_window_builds_with_theme_and_initial_state(window) -> None:
@@ -18,6 +23,83 @@ def test_window_builds_with_theme_and_initial_state(window) -> None:
     assert not ui.button_clear_table.isEnabled() and not ui.line_edit_filter_table.isEnabled()
     assert isinstance(ui.text_edit_xml_output, QPlainTextEdit)
     assert [a.text() for a in ui.theme_menu.actions() if a.text()][0] == "Dark Theme Default"
+
+
+def test_excel_copy_is_off_by_default_and_reaches_the_export(
+    qtbot, window, xml_dir: Path, tmp_path: Path
+) -> None:
+    ui = window.ui
+    assert not ui.checkbox_excel_output.isChecked()  # CSV only unless the user asks
+    out = tmp_path / "out.csv"
+    ui.line_edit_xml_folder_path_input.setText(str(xml_dir))
+    ui.line_edit_csv_output_path.setText(str(out))
+    window.vms.workspace.add_expressions("//*/@id")
+    ui.checkbox_excel_output.setChecked(True)
+    ui.button_start_csv_export.click()
+    qtbot.waitUntil(lambda: not window.vms.export.running, timeout=10000)
+    assert out.exists() and out.with_suffix(".xlsx").exists()
+
+
+def test_cleanup_and_hex_live_on_the_utilities_page(qtbot, window, tmp_path: Path) -> None:
+    from PySide6.QtCore import Qt
+
+    ui = window.ui
+    csv_tabs = [ui.tab_widget_csv_tools.tabText(i) for i in range(ui.tab_widget_csv_tools.count())]
+    utility_tabs = [
+        ui.tab_widget_utilities.tabText(i) for i in range(ui.tab_widget_utilities.count())
+    ]
+    assert csv_tabs == ["Convert", "Split", "Compare", "Columns"]
+    assert utility_tabs == ["XML clean-up", "Hex → decimal", "Base64"]
+    assert ui.list_widget_navigation.item(PAGE_UTILITIES).text() == "Utilities"
+    assert not ui.list_widget_navigation.item(PAGE_UTILITIES).icon().isNull()
+
+    qtbot.keyClick(window, Qt.Key.Key_4, Qt.KeyboardModifier.ControlModifier)
+    assert ui.stacked_pages.currentWidget() is ui.page_utilities
+    assert ui.tab_widget_output.currentWidget() is ui.tab_output_utilities
+    qtbot.keyClick(window, Qt.Key.Key_5, Qt.KeyboardModifier.ControlModifier)
+    assert ui.stacked_pages.currentIndex() == PAGE_TABLE
+
+    ui.line_edit_hexadecimal.setText("0x1F4")
+    assert ui.line_edit_decimal.text() == "500"
+
+    (tmp_path / "keep.xml").write_text("<r/>", encoding="utf-8")
+    listing = tmp_path / "list.csv"
+    listing.write_text("Profile\nkeep\n", encoding="utf-8")
+    ui.line_edit_profile_cleanup_csv_file_path.setText(str(listing))
+    ui.line_edit_profile_cleanup_folder_path.setText(str(tmp_path))
+    ui.button_profile_cleanup_cleanup_start.click()
+    qtbot.waitUntil(
+        lambda: "Nothing to delete" in ui.text_edit_utilities_output.toPlainText(), timeout=5000
+    )
+    assert "Nothing to delete" not in ui.text_edit_csv_output.toPlainText()
+
+
+def test_base64_converts_both_ways(window) -> None:
+    ui = window.ui
+    text, encoded = ui.text_edit_base64_text, ui.text_edit_base64_encoded
+    note, error = ui.label_base64_note, ui.label_base64_error
+
+    text.setPlainText("Prüfung & Test")
+    assert encoded.toPlainText() == "UHLDvGZ1bmcgJiBUZXN0"
+    assert error.isHidden() and note.isHidden()
+
+    encoded.setPlainText("SGVs\nbG8")  # line breaks and missing padding are fine
+    assert text.toPlainText() == "Hello"
+
+    encoded.setPlainText("SGVsbG8*")
+    assert text.toPlainText() == ""
+    assert not error.isHidden() and "Not valid Base64" in error.text()
+
+    encoded.setPlainText("UEsDBAAA")  # the start of a ZIP file
+    assert "binary data" in error.text()
+
+    encoded.setPlainText("R3L832U=")  # "Grüße" in Windows-1252
+    assert text.toPlainText() == "Grüße"
+    assert error.isHidden() and not note.isHidden() and "Windows-1252" in note.text()
+
+    text.setPlainText("Hello")  # typing text again re-encodes and clears the note
+    assert encoded.toPlainText() == "SGVsbG8="
+    assert note.isHidden()
 
 
 def test_recent_menu_works_after_adding_expression(window) -> None:

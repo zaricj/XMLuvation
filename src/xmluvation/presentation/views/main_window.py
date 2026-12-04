@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...application.profile_cleanup import CleanupPlan
+from ...domain.base64_text import NotBase64Error, NotTextError, decode_base64, encode_base64
 from ...domain.models import BuildCriteria, Operator, XmlIndex
 from ...domain.numbers import parse_hex
 from ..generated.main_window_ui import Ui_MainWindow
@@ -48,6 +49,7 @@ from ..viewmodels.csv_tools_vm import CsvToolsViewModel
 from ..viewmodels.csv_transforms_vm import CsvTransformsViewModel
 from ..viewmodels.export_vm import ExportViewModel
 from ..viewmodels.presets_vm import PresetsViewModel
+from ..viewmodels.profile_cleanup_vm import ProfileCleanupViewModel
 from ..viewmodels.settings_vm import MAX_PREVIEW_LIMIT_MB, SettingsViewModel
 from ..viewmodels.table_viewer_vm import TableViewerViewModel
 from ..viewmodels.xml_inspector_vm import XmlInspectorViewModel
@@ -57,6 +59,7 @@ from ..widgets.code_icon import code_icon
 from ..widgets.spin_box_inset import SpinBoxTextInset
 from ..widgets.steady_icon import steady_icon
 from ..widgets.table_icon import table_icon
+from ..widgets.utilities_icon import utilities_icon
 from .common import (
     ask_yes_no,
     browse_folder_into,
@@ -80,8 +83,8 @@ CONVERT_FILTER = (
 )
 
 # Sidebar pages (order of list_widget_navigation / stacked_pages) and the output tab each uses.
-PAGE_EXTRACT, PAGE_XML_TOOLS, PAGE_CSV_TOOLS, PAGE_TABLE = range(4)
-_OUTPUT_TAB_FOR_PAGE = {PAGE_EXTRACT: 0, PAGE_CSV_TOOLS: 1, PAGE_XML_TOOLS: 2}
+PAGE_EXTRACT, PAGE_XML_TOOLS, PAGE_CSV_TOOLS, PAGE_UTILITIES, PAGE_TABLE = range(5)
+_OUTPUT_TAB_FOR_PAGE = {PAGE_EXTRACT: 0, PAGE_CSV_TOOLS: 1, PAGE_XML_TOOLS: 2, PAGE_UTILITIES: 3}
 
 _GROUP_ON_HELP = """
         | Header 1 | Header 2      |
@@ -118,6 +121,7 @@ class MainViewModels:
     csv_tools: CsvToolsViewModel
     transforms: CsvTransformsViewModel
     xml_tools: XmlToolsViewModel
+    cleanup: ProfileCleanupViewModel
     table: TableViewerViewModel
     presets: PresetsViewModel
     new_presets_vm: Callable[[], PresetsViewModel]
@@ -146,6 +150,7 @@ class MainWindow(QMainWindow):
         self._bind_xpath_builder()
         self._bind_export()
         self._bind_csv_tab()
+        self._bind_utilities_tab()
         self._bind_menus()
         self._bind_context_menus()
         self._bind_messages()
@@ -167,12 +172,15 @@ class MainWindow(QMainWindow):
             widget.hide()
         ui.frame_conversion_result.hide()
         ui.label_hex_error.hide()
+        ui.label_base64_note.hide()
+        ui.label_base64_error.hide()
         for widget in (
             ui.list_widget_main_xpath_expressions,
             ui.text_edit_xml_output,
             ui.text_edit_program_output,
             ui.text_edit_csv_output,
             ui.text_edit_xml_tools_output,
+            ui.text_edit_utilities_output,
         ):
             widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._find_shortcut = QShortcut(QKeySequence(Qt.Modifier.CTRL | Qt.Key.Key_F), self)
@@ -189,11 +197,12 @@ class MainWindow(QMainWindow):
         navigation = ui.list_widget_navigation
         navigation.item(PAGE_TABLE).setIcon(table_icon())
         navigation.item(PAGE_XML_TOOLS).setIcon(code_icon())
+        navigation.item(PAGE_UTILITIES).setIcon(utilities_icon())
         for page in (PAGE_EXTRACT, PAGE_CSV_TOOLS):
             item = navigation.item(page)
             item.setIcon(steady_icon(item.icon()))
         ui.list_widget_navigation.currentRowChanged.connect(self._show_page)
-        for page in (PAGE_EXTRACT, PAGE_XML_TOOLS, PAGE_CSV_TOOLS, PAGE_TABLE):
+        for page in (PAGE_EXTRACT, PAGE_XML_TOOLS, PAGE_CSV_TOOLS, PAGE_UTILITIES, PAGE_TABLE):
             shortcut = QShortcut(QKeySequence(f"Ctrl+{page + 1}"), self)
             shortcut.activated.connect(lambda p=page: ui.list_widget_navigation.setCurrentRow(p))
         output_toggle = ui.dock_output.toggleViewAction()
@@ -216,6 +225,7 @@ class MainWindow(QMainWindow):
         self.ui.text_edit_program_output.clear()
         self.ui.text_edit_csv_output.clear()
         self.ui.text_edit_xml_tools_output.clear()
+        self.ui.text_edit_utilities_output.clear()
 
     def _apply_settings(self) -> None:
         settings = self.vms.settings
@@ -396,6 +406,7 @@ class MainWindow(QMainWindow):
                 ui.line_edit_csv_headers_input.text(),
                 workspace.expressions,
                 ui.checkbox_group_matches.isChecked(),
+                ui.checkbox_excel_output.isChecked(),
             )
         )
         ui.button_abort_csv_export.clicked.connect(export.cancel)
@@ -420,6 +431,7 @@ class MainWindow(QMainWindow):
             ui.button_build_xpath,
             ui.button_add_xpath_to_list,
             ui.button_browse_csv,
+            ui.checkbox_excel_output,
             ui.button_browse_csv_conversion_path_input,
             ui.button_start_csv_export,
         ):
@@ -488,6 +500,22 @@ class MainWindow(QMainWindow):
         ui.checkbox_write_index_column.toggled.connect(
             lambda on: ui.text_edit_csv_output.setText(_INDEX_ON_HELP if on else _INDEX_OFF_HELP)
         )
+
+        for vm in (csv_vm, self.vms.transforms):
+            vm.log_appended.connect(ui.text_edit_csv_output.append)
+            vm.log_replaced.connect(ui.text_edit_csv_output.setText)
+        csv_vm.conversion_running_changed.connect(self._set_converting)
+        csv_vm.converted_file_changed.connect(self._show_converted_file)
+        self._csv_transforms = CsvTransformsView(self, self.vms.transforms)
+        self._xml_tools = XmlToolsView(self, self.vms.xml_tools)
+        self._table_viewer = TableViewerView(self, self.vms.table, self._show_csv_tool)
+        self.vms.xml_tools.log_appended.connect(ui.text_edit_xml_tools_output.append)
+        self.vms.xml_tools.log_replaced.connect(ui.text_edit_xml_tools_output.setText)
+
+    # ------------------------------------------------------------------ Utilities tab
+
+    def _bind_utilities_tab(self) -> None:
+        ui, cleanup_vm = self.ui, self.vms.cleanup
         ui.button_profile_cleanup_browse_csv_file_path.clicked.connect(
             lambda: browse_open_file_into(
                 self,
@@ -504,25 +532,19 @@ class MainWindow(QMainWindow):
             )
         )
         ui.button_profile_cleanup_cleanup_start.clicked.connect(
-            lambda: csv_vm.plan_cleanup(
+            lambda: cleanup_vm.plan_cleanup(
                 ui.line_edit_profile_cleanup_csv_file_path.text(),
                 ui.line_edit_profile_cleanup_folder_path.text(),
             )
         )
         ui.line_edit_hexadecimal.textChanged.connect(self._hex_to_decimal)
-
-        for vm in (csv_vm, self.vms.transforms):
-            vm.log_appended.connect(ui.text_edit_csv_output.append)
-            vm.log_replaced.connect(ui.text_edit_csv_output.setText)
-        csv_vm.conversion_running_changed.connect(self._set_converting)
-        csv_vm.converted_file_changed.connect(self._show_converted_file)
-        csv_vm.cleanup_confirmation_requested.connect(self._confirm_cleanup)
-        csv_vm.cleanup_running_changed.connect(self._set_cleaning_up)
-        self._csv_transforms = CsvTransformsView(self, self.vms.transforms)
-        self._xml_tools = XmlToolsView(self, self.vms.xml_tools)
-        self._table_viewer = TableViewerView(self, self.vms.table, self._show_csv_tool)
-        self.vms.xml_tools.log_appended.connect(ui.text_edit_xml_tools_output.append)
-        self.vms.xml_tools.log_replaced.connect(ui.text_edit_xml_tools_output.setText)
+        self._base64_syncing = False  # True while one Base64 field fills the other
+        ui.text_edit_base64_text.textChanged.connect(self._encode_base64)
+        ui.text_edit_base64_encoded.textChanged.connect(self._decode_base64)
+        cleanup_vm.log_appended.connect(ui.text_edit_utilities_output.append)
+        cleanup_vm.log_replaced.connect(ui.text_edit_utilities_output.setText)
+        cleanup_vm.cleanup_confirmation_requested.connect(self._confirm_cleanup)
+        cleanup_vm.cleanup_running_changed.connect(self._set_cleaning_up)
 
     def _conversion_input_changed(self, path: str) -> None:
         """Excel, HTML, JSON and Markdown files convert to CSV; CSV files to the others."""
@@ -553,7 +575,7 @@ class MainWindow(QMainWindow):
             f"are not listed in the CSV file and will be permanently deleted:\n\n{names}{more}"
             "\n\nDo you want to continue?",
         )
-        self.vms.csv_tools.confirm_cleanup(plan, confirmed)
+        self.vms.cleanup.confirm_cleanup(plan, confirmed)
 
     # Each tool shows its own busy bar and disables its own action while it runs.
 
@@ -585,6 +607,53 @@ class MainWindow(QMainWindow):
             return
         ui.label_hex_error.hide()
         ui.line_edit_decimal.setText("" if value is None else str(value))
+
+    def _encode_base64(self) -> None:
+        if self._base64_syncing:
+            return
+        ui = self.ui
+        ui.label_base64_note.hide()
+        ui.label_base64_error.hide()
+        self._fill_base64_field(
+            ui.text_edit_base64_encoded, encode_base64(ui.text_edit_base64_text.toPlainText())
+        )
+
+    def _decode_base64(self) -> None:
+        if self._base64_syncing:
+            return
+        ui = self.ui
+        ui.label_base64_note.hide()
+        try:
+            decoded = decode_base64(ui.text_edit_base64_encoded.toPlainText())
+        except NotTextError as exc:
+            message = (
+                f"This is valid Base64, but it decodes to {exc.size:,} bytes of binary data "
+                "(for example a file), not to text."
+            )
+        except NotBase64Error:
+            message = (
+                "Not valid Base64: use the letters A–Z and a–z, the digits 0–9, + and / "
+                "(or - and _), and = only at the end."
+            )
+        else:
+            ui.label_base64_error.hide()
+            self._fill_base64_field(ui.text_edit_base64_text, decoded.text)
+            if decoded.encoding != "UTF-8":
+                ui.label_base64_note.setText(
+                    f"The decoded bytes are not UTF-8, so they were read as {decoded.encoding}."
+                )
+                ui.label_base64_note.show()
+            return
+        self._fill_base64_field(ui.text_edit_base64_text, "")
+        ui.label_base64_error.setText(message)
+        ui.label_base64_error.show()
+
+    def _fill_base64_field(self, field: QPlainTextEdit, text: str) -> None:
+        self._base64_syncing = True
+        try:
+            field.setPlainText(text)
+        finally:
+            self._base64_syncing = False
 
     # ------------------------------------------------------------------ menus
 
@@ -721,6 +790,9 @@ class MainWindow(QMainWindow):
         ui.text_edit_xml_tools_output.customContextMenuRequested.connect(
             lambda pos: self._text_menu(ui.text_edit_xml_tools_output, pos)
         )
+        ui.text_edit_utilities_output.customContextMenuRequested.connect(
+            lambda pos: self._text_menu(ui.text_edit_utilities_output, pos)
+        )
 
     def _run_menu(
         self, widget: QWidget, pos: QPoint, entries: list[tuple[str, Callable[[], object]] | None]
@@ -786,6 +858,7 @@ class MainWindow(QMainWindow):
             vms.csv_tools,
             vms.transforms,
             vms.xml_tools,
+            vms.cleanup,
             vms.table,
             vms.presets,
         )

@@ -4,7 +4,32 @@ All notable changes to XMLuvation are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.5.1] - 2026-11-29
+## [Unreleased]
+
+### Added
+
+- **Extract: Also save as Excel (.xlsx).** A new option next to "Group matches" also
+  writes the result as `<name>.xlsx` next to the CSV file. It is off by default; the CSV
+  file is always written. The workbook has a filter and frozen header row on the results,
+  an **Info** sheet with the folder, counts and the XPath behind every column, and an
+  **Errors** sheet when files could not be read. Every cell is text, as in the CSV, so
+  values such as `007` stay unchanged. Results beyond Excel's 1,048,575 rows continue on
+  `Results (2)`, ...; cells longer than 32,767 characters are cut in the workbook (the
+  CSV keeps the full text) and the summary says so. A locked workbook is reported before
+  the search starts.
+- **Utilities: Base64.** Encodes text to Base64 and decodes Base64 to text as you type,
+  in both directions. Text is encoded as UTF-8. When decoding, spaces, line breaks and
+  missing `=` padding are ignored and the URL-safe alphabet (`-`, `_`) is accepted;
+  bytes that are not UTF-8 are read as Windows-1252, and binary data (such as a file)
+  is reported instead of shown.
+
+### Changed
+
+- **XML clean-up** and **Hex → decimal** moved from CSV tools to a new
+  **Utilities** page in the sidebar (Ctrl+4), with its own tab in the output panel.
+  The table viewer is now Ctrl+5.
+
+## [1.5.2] - 2026-11-29
 
 This release fixes CSV exports where values could end up on the wrong row, and file
 conversions that changed values.
@@ -153,5 +178,5 @@ A new page in the sidebar (Ctrl+2) with two tools:
 Earlier releases are tagged in the repository (`xmluvation-1.4.0`, `xmluvation-1.3.2`,
 `xmluvation-1.1.0`, `xmluvation-1.0.4`).
 
-[1.5.1]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.5.0...HEAD
+[1.5.2]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.5.0...HEAD
 [1.5.0]: https://github.com/zaricj/XMLuvation/compare/xmluvation-1.4.0...xmluvation-1.5.0
