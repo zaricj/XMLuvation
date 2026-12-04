@@ -107,6 +107,7 @@ class Ui_MainWindow(object):
         __qlistwidgetitem1 = QListWidgetItem(self.list_widget_navigation)
         __qlistwidgetitem1.setIcon(icon6)
         QListWidgetItem(self.list_widget_navigation)
+        QListWidgetItem(self.list_widget_navigation)
         self.list_widget_navigation.setObjectName(u"list_widget_navigation")
         self.list_widget_navigation.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.list_widget_navigation.setFrameShape(QFrame.Shape.NoFrame)
@@ -460,6 +461,11 @@ class Ui_MainWindow(object):
         self.checkbox_group_matches.setObjectName(u"checkbox_group_matches")
 
         self.layout_export_options.addWidget(self.checkbox_group_matches)
+
+        self.checkbox_excel_output = QCheckBox(self.card_export)
+        self.checkbox_excel_output.setObjectName(u"checkbox_excel_output")
+
+        self.layout_export_options.addWidget(self.checkbox_excel_output)
 
         self.spacer_4 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -1884,6 +1890,32 @@ class Ui_MainWindow(object):
         self.layout_tab_tool_columns.addWidget(self.scroll_tab_tool_columns)
 
         self.tab_widget_csv_tools.addTab(self.tab_tool_columns, "")
+
+        self.layout_page_csv_tools.addWidget(self.tab_widget_csv_tools)
+
+        self.layout_page_csv_tools.setStretch(2, 1)
+        self.stacked_pages.addWidget(self.page_csv_tools)
+        self.page_utilities = QWidget()
+        self.page_utilities.setObjectName(u"page_utilities")
+        self.layout_page_utilities = QVBoxLayout(self.page_utilities)
+        self.layout_page_utilities.setSpacing(12)
+        self.layout_page_utilities.setObjectName(u"layout_page_utilities")
+        self.layout_page_utilities.setContentsMargins(28, 24, 28, 20)
+        self.label_page_utilities_title = QLabel(self.page_utilities)
+        self.label_page_utilities_title.setObjectName(u"label_page_utilities_title")
+
+        self.layout_page_utilities.addWidget(self.label_page_utilities_title)
+
+        self.label_page_utilities_hint = QLabel(self.page_utilities)
+        self.label_page_utilities_hint.setObjectName(u"label_page_utilities_hint")
+        self.label_page_utilities_hint.setWordWrap(True)
+
+        self.layout_page_utilities.addWidget(self.label_page_utilities_hint)
+
+        self.tab_widget_utilities = QTabWidget(self.page_utilities)
+        self.tab_widget_utilities.setObjectName(u"tab_widget_utilities")
+        self.tab_widget_utilities.setUsesScrollButtons(True)
+        self.tab_widget_utilities.setDocumentMode(True)
         self.tab_tool_cleanup = QWidget()
         self.tab_tool_cleanup.setObjectName(u"tab_tool_cleanup")
         self.layout_tab_tool_cleanup = QVBoxLayout(self.tab_tool_cleanup)
@@ -2007,7 +2039,7 @@ class Ui_MainWindow(object):
 
         self.layout_tab_tool_cleanup.addWidget(self.scroll_tab_tool_cleanup)
 
-        self.tab_widget_csv_tools.addTab(self.tab_tool_cleanup, "")
+        self.tab_widget_utilities.addTab(self.tab_tool_cleanup, "")
         self.tab_tool_hex = QWidget()
         self.tab_tool_hex.setObjectName(u"tab_tool_hex")
         self.layout_tab_tool_hex = QVBoxLayout(self.tab_tool_hex)
@@ -2093,12 +2125,108 @@ class Ui_MainWindow(object):
 
         self.layout_tab_tool_hex.addWidget(self.scroll_tab_tool_hex)
 
-        self.tab_widget_csv_tools.addTab(self.tab_tool_hex, "")
+        self.tab_widget_utilities.addTab(self.tab_tool_hex, "")
+        self.tab_tool_base64 = QWidget()
+        self.tab_tool_base64.setObjectName(u"tab_tool_base64")
+        self.layout_tab_tool_base64 = QVBoxLayout(self.tab_tool_base64)
+        self.layout_tab_tool_base64.setSpacing(0)
+        self.layout_tab_tool_base64.setObjectName(u"layout_tab_tool_base64")
+        self.layout_tab_tool_base64.setContentsMargins(0, 16, 0, 0)
+        self.scroll_tab_tool_base64 = QScrollArea(self.tab_tool_base64)
+        self.scroll_tab_tool_base64.setObjectName(u"scroll_tab_tool_base64")
+        self.scroll_tab_tool_base64.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_tab_tool_base64.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_tab_tool_base64.setWidgetResizable(True)
+        self.scroll_tab_tool_base64_contents = QWidget()
+        self.scroll_tab_tool_base64_contents.setObjectName(u"scroll_tab_tool_base64_contents")
+        self.scroll_tab_tool_base64_contents.setGeometry(QRect(0, 0, 1113, 494))
+        self.layout_scroll_tab_tool_base64_contents = QVBoxLayout(self.scroll_tab_tool_base64_contents)
+        self.layout_scroll_tab_tool_base64_contents.setSpacing(14)
+        self.layout_scroll_tab_tool_base64_contents.setObjectName(u"layout_scroll_tab_tool_base64_contents")
+        self.layout_scroll_tab_tool_base64_contents.setContentsMargins(0, 0, 10, 0)
+        self.groupbox_base64 = QFrame(self.scroll_tab_tool_base64_contents)
+        self.groupbox_base64.setObjectName(u"groupbox_base64")
+        self.groupbox_base64.setMaximumSize(QSize(860, 16777215))
+        self.groupbox_base64.setFrameShape(QFrame.Shape.StyledPanel)
+        self.layout_groupbox_base64 = QVBoxLayout(self.groupbox_base64)
+        self.layout_groupbox_base64.setSpacing(10)
+        self.layout_groupbox_base64.setObjectName(u"layout_groupbox_base64")
+        self.layout_groupbox_base64.setContentsMargins(18, 16, 18, 18)
+        self.label_groupbox_base64_title = QLabel(self.groupbox_base64)
+        self.label_groupbox_base64_title.setObjectName(u"label_groupbox_base64_title")
 
-        self.layout_page_csv_tools.addWidget(self.tab_widget_csv_tools)
+        self.layout_groupbox_base64.addWidget(self.label_groupbox_base64_title)
 
-        self.layout_page_csv_tools.setStretch(2, 1)
-        self.stacked_pages.addWidget(self.page_csv_tools)
+        self.label_groupbox_base64_hint = QLabel(self.groupbox_base64)
+        self.label_groupbox_base64_hint.setObjectName(u"label_groupbox_base64_hint")
+        self.label_groupbox_base64_hint.setWordWrap(True)
+
+        self.layout_groupbox_base64.addWidget(self.label_groupbox_base64_hint)
+
+        self.layout_base64_form = QFormLayout()
+        self.layout_base64_form.setObjectName(u"layout_base64_form")
+        self.layout_base64_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        self.layout_base64_form.setHorizontalSpacing(10)
+        self.layout_base64_form.setVerticalSpacing(10)
+        self.layout_base64_form.setContentsMargins(0, 4, 0, 4)
+        self.label_base64_text = QLabel(self.groupbox_base64)
+        self.label_base64_text.setObjectName(u"label_base64_text")
+
+        self.layout_base64_form.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_base64_text)
+
+        self.text_edit_base64_text = QPlainTextEdit(self.groupbox_base64)
+        self.text_edit_base64_text.setObjectName(u"text_edit_base64_text")
+        self.text_edit_base64_text.setMinimumSize(QSize(0, 110))
+        self.text_edit_base64_text.setMaximumSize(QSize(16777215, 150))
+        self.text_edit_base64_text.setTabChangesFocus(True)
+
+        self.layout_base64_form.setWidget(0, QFormLayout.ItemRole.FieldRole, self.text_edit_base64_text)
+
+        self.label_base64_encoded = QLabel(self.groupbox_base64)
+        self.label_base64_encoded.setObjectName(u"label_base64_encoded")
+
+        self.layout_base64_form.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_base64_encoded)
+
+        self.text_edit_base64_encoded = QPlainTextEdit(self.groupbox_base64)
+        self.text_edit_base64_encoded.setObjectName(u"text_edit_base64_encoded")
+        self.text_edit_base64_encoded.setMinimumSize(QSize(0, 110))
+        self.text_edit_base64_encoded.setMaximumSize(QSize(16777215, 150))
+        self.text_edit_base64_encoded.setTabChangesFocus(True)
+
+        self.layout_base64_form.setWidget(1, QFormLayout.ItemRole.FieldRole, self.text_edit_base64_encoded)
+
+
+        self.layout_groupbox_base64.addLayout(self.layout_base64_form)
+
+        self.label_base64_note = QLabel(self.groupbox_base64)
+        self.label_base64_note.setObjectName(u"label_base64_note")
+        self.label_base64_note.setWordWrap(True)
+
+        self.layout_groupbox_base64.addWidget(self.label_base64_note)
+
+        self.label_base64_error = QLabel(self.groupbox_base64)
+        self.label_base64_error.setObjectName(u"label_base64_error")
+        self.label_base64_error.setWordWrap(True)
+
+        self.layout_groupbox_base64.addWidget(self.label_base64_error)
+
+
+        self.layout_scroll_tab_tool_base64_contents.addWidget(self.groupbox_base64)
+
+        self.spacer_base64 = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.layout_scroll_tab_tool_base64_contents.addItem(self.spacer_base64)
+
+        self.scroll_tab_tool_base64.setWidget(self.scroll_tab_tool_base64_contents)
+
+        self.layout_tab_tool_base64.addWidget(self.scroll_tab_tool_base64)
+
+        self.tab_widget_utilities.addTab(self.tab_tool_base64, "")
+
+        self.layout_page_utilities.addWidget(self.tab_widget_utilities)
+
+        self.layout_page_utilities.setStretch(2, 1)
+        self.stacked_pages.addWidget(self.page_utilities)
         self.page_table = QWidget()
         self.page_table.setObjectName(u"page_table")
         self.layout_page_table = QVBoxLayout(self.page_table)
@@ -2239,6 +2367,19 @@ class Ui_MainWindow(object):
         self.layout_tab_output_xml.addWidget(self.text_edit_xml_tools_output)
 
         self.tab_widget_output.addTab(self.tab_output_xml, "")
+        self.tab_output_utilities = QWidget()
+        self.tab_output_utilities.setObjectName(u"tab_output_utilities")
+        self.layout_tab_output_utilities = QVBoxLayout(self.tab_output_utilities)
+        self.layout_tab_output_utilities.setSpacing(0)
+        self.layout_tab_output_utilities.setObjectName(u"layout_tab_output_utilities")
+        self.layout_tab_output_utilities.setContentsMargins(0, 0, 0, 0)
+        self.text_edit_utilities_output = QTextEdit(self.tab_output_utilities)
+        self.text_edit_utilities_output.setObjectName(u"text_edit_utilities_output")
+        self.text_edit_utilities_output.setReadOnly(True)
+
+        self.layout_tab_output_utilities.addWidget(self.text_edit_utilities_output)
+
+        self.tab_widget_output.addTab(self.tab_output_utilities, "")
 
         self.layout_dock_output.addWidget(self.tab_widget_output)
 
@@ -2274,6 +2415,7 @@ class Ui_MainWindow(object):
         self.button_start_csv_export.setDefault(True)
         self.tab_widget_xml_tools.setCurrentIndex(0)
         self.tab_widget_csv_tools.setCurrentIndex(0)
+        self.tab_widget_utilities.setCurrentIndex(0)
         self.tab_widget_output.setCurrentIndex(0)
 
 
@@ -2312,11 +2454,13 @@ class Ui_MainWindow(object):
         ___qlistwidgetitem2 = self.list_widget_navigation.item(2)
         ___qlistwidgetitem2.setText(QCoreApplication.translate("MainWindow", u"CSV tools", None))
         ___qlistwidgetitem3 = self.list_widget_navigation.item(3)
-        ___qlistwidgetitem3.setText(QCoreApplication.translate("MainWindow", u"Table viewer", None))
+        ___qlistwidgetitem3.setText(QCoreApplication.translate("MainWindow", u"Utilities", None))
+        ___qlistwidgetitem4 = self.list_widget_navigation.item(4)
+        ___qlistwidgetitem4.setText(QCoreApplication.translate("MainWindow", u"Table viewer", None))
         self.list_widget_navigation.setSortingEnabled(__sortingEnabled)
 
         self.list_widget_navigation.setProperty(u"role", QCoreApplication.translate("MainWindow", u"nav", None))
-        self.label_sidebar_shortcuts.setText(QCoreApplication.translate("MainWindow", u"Ctrl+1\u20134 switch pages\n"
+        self.label_sidebar_shortcuts.setText(QCoreApplication.translate("MainWindow", u"Ctrl+1\u20135 switch pages\n"
 "Ctrl+J toggles output", None))
         self.label_sidebar_shortcuts.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
         self.page_extract.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page", None))
@@ -2398,6 +2542,10 @@ class Ui_MainWindow(object):
         self.checkbox_group_matches.setToolTip(QCoreApplication.translate("MainWindow", u"Join all matches of an expression with \"; \". When off, each match gets its own row.", None))
 #endif // QT_CONFIG(tooltip)
         self.checkbox_group_matches.setText(QCoreApplication.translate("MainWindow", u"Group matches into one row per file", None))
+#if QT_CONFIG(tooltip)
+        self.checkbox_excel_output.setToolTip(QCoreApplication.translate("MainWindow", u"Also save the result as an Excel workbook (<name>.xlsx next to the CSV file, replacing an earlier one), with a filter on the header row and an Info sheet listing the search.", None))
+#endif // QT_CONFIG(tooltip)
+        self.checkbox_excel_output.setText(QCoreApplication.translate("MainWindow", u"Also save as Excel (.xlsx)", None))
         self.button_pass_csv_to_converter.setText(QCoreApplication.translate("MainWindow", u"<a href=\"#convert\">Send result to CSV tools \u2192</a>", None))
         self.button_pass_csv_to_converter.setProperty(u"role", QCoreApplication.translate("MainWindow", u"link", None))
         self.label_file_processing.setText("")
@@ -2535,7 +2683,7 @@ class Ui_MainWindow(object):
         self.page_csv_tools.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page", None))
         self.label_page_csv_tools_title.setText(QCoreApplication.translate("MainWindow", u"CSV tools", None))
         self.label_page_csv_tools_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page-title", None))
-        self.label_page_csv_tools_hint.setText(QCoreApplication.translate("MainWindow", u"Convert, split, compare and edit CSV files, and clean up profile exports.", None))
+        self.label_page_csv_tools_hint.setText(QCoreApplication.translate("MainWindow", u"Convert, split, compare and edit CSV files.", None))
         self.label_page_csv_tools_hint.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
         self.tab_widget_csv_tools.setProperty(u"role", QCoreApplication.translate("MainWindow", u"segmented", None))
         self.tab_tool_convert.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
@@ -2760,13 +2908,19 @@ class Ui_MainWindow(object):
         self.button_columns_show_folder.setText(QCoreApplication.translate("MainWindow", u"Show in folder", None))
         self.button_columns_show_folder.setProperty(u"role", QCoreApplication.translate("MainWindow", u"flat", None))
         self.tab_widget_csv_tools.setTabText(self.tab_widget_csv_tools.indexOf(self.tab_tool_columns), QCoreApplication.translate("MainWindow", u"Columns", None))
+        self.page_utilities.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page", None))
+        self.label_page_utilities_title.setText(QCoreApplication.translate("MainWindow", u"Utilities", None))
+        self.label_page_utilities_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page-title", None))
+        self.label_page_utilities_hint.setText(QCoreApplication.translate("MainWindow", u"Clean up profile exports and convert hexadecimal numbers.", None))
+        self.label_page_utilities_hint.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
+        self.tab_widget_utilities.setProperty(u"role", QCoreApplication.translate("MainWindow", u"segmented", None))
         self.tab_tool_cleanup.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
         self.scroll_tab_tool_cleanup.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
         self.scroll_tab_tool_cleanup_contents.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
         self.groupbox_lobster_profiles_cleanup.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card", None))
-        self.label_groupbox_lobster_profiles_cleanup_title.setText(QCoreApplication.translate("MainWindow", u"Profile export clean-up", None))
+        self.label_groupbox_lobster_profiles_cleanup_title.setText(QCoreApplication.translate("MainWindow", u"XML export clean-up", None))
         self.label_groupbox_lobster_profiles_cleanup_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card-title", None))
-        self.label_2.setText(QCoreApplication.translate("MainWindow", u"Deletes profile XML files that are not listed in the first column of a Lobster profile CSV export. You review and confirm the list before anything is deleted.", None))
+        self.label_2.setText(QCoreApplication.translate("MainWindow", u"Deletes XML files that are not listed in the first column of a CSV export. You review and confirm the list before anything is deleted.", None))
         self.label_2.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
         self.label_cleanup_csv.setText(QCoreApplication.translate("MainWindow", u"Profile CSV", None))
         self.label_cleanup_csv.setProperty(u"role", QCoreApplication.translate("MainWindow", u"field-label", None))
@@ -2787,7 +2941,7 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.button_profile_cleanup_cleanup_start.setText(QCoreApplication.translate("MainWindow", u"Delete unlisted XML files\u2026", None))
         self.button_profile_cleanup_cleanup_start.setProperty(u"role", QCoreApplication.translate("MainWindow", u"danger", None))
-        self.tab_widget_csv_tools.setTabText(self.tab_widget_csv_tools.indexOf(self.tab_tool_cleanup), QCoreApplication.translate("MainWindow", u"Profile clean-up", None))
+        self.tab_widget_utilities.setTabText(self.tab_widget_utilities.indexOf(self.tab_tool_cleanup), QCoreApplication.translate("MainWindow", u"XML clean-up", None))
         self.tab_tool_hex.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
         self.scroll_tab_tool_hex.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
         self.scroll_tab_tool_hex_contents.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
@@ -2804,7 +2958,27 @@ class Ui_MainWindow(object):
         self.line_edit_decimal.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Result appears as you type", None))
         self.label_hex_error.setText("")
         self.label_hex_error.setProperty(u"role", QCoreApplication.translate("MainWindow", u"error", None))
-        self.tab_widget_csv_tools.setTabText(self.tab_widget_csv_tools.indexOf(self.tab_tool_hex), QCoreApplication.translate("MainWindow", u"Hex \u2192 decimal", None))
+        self.tab_widget_utilities.setTabText(self.tab_widget_utilities.indexOf(self.tab_tool_hex), QCoreApplication.translate("MainWindow", u"Hex \u2192 decimal", None))
+        self.tab_tool_base64.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
+        self.scroll_tab_tool_base64.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
+        self.scroll_tab_tool_base64_contents.setProperty(u"role", QCoreApplication.translate("MainWindow", u"transparent", None))
+        self.groupbox_base64.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card", None))
+        self.label_groupbox_base64_title.setText(QCoreApplication.translate("MainWindow", u"Base64 encode / decode", None))
+        self.label_groupbox_base64_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card-title", None))
+        self.label_groupbox_base64_hint.setText(QCoreApplication.translate("MainWindow", u"Converts as you type, in both directions: type text to encode it, or paste Base64 to decode it. Text is encoded as UTF-8; spaces and line breaks in Base64 are ignored.", None))
+        self.label_groupbox_base64_hint.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
+        self.label_base64_text.setText(QCoreApplication.translate("MainWindow", u"Text", None))
+        self.label_base64_text.setProperty(u"role", QCoreApplication.translate("MainWindow", u"field-label", None))
+        self.text_edit_base64_text.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Text to encode, or the decoded text", None))
+        self.label_base64_encoded.setText(QCoreApplication.translate("MainWindow", u"Base64", None))
+        self.label_base64_encoded.setProperty(u"role", QCoreApplication.translate("MainWindow", u"field-label", None))
+        self.text_edit_base64_encoded.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Base64 to decode, or the encoded text", None))
+        self.text_edit_base64_encoded.setProperty(u"role", QCoreApplication.translate("MainWindow", u"code", None))
+        self.label_base64_note.setText("")
+        self.label_base64_note.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
+        self.label_base64_error.setText("")
+        self.label_base64_error.setProperty(u"role", QCoreApplication.translate("MainWindow", u"error", None))
+        self.tab_widget_utilities.setTabText(self.tab_widget_utilities.indexOf(self.tab_tool_base64), QCoreApplication.translate("MainWindow", u"Base64", None))
         self.page_table.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page", None))
         self.label_page_table_title.setText(QCoreApplication.translate("MainWindow", u"Table viewer", None))
         self.label_page_table_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"page-title", None))
@@ -2841,5 +3015,8 @@ class Ui_MainWindow(object):
         self.text_edit_xml_tools_output.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Messages from the XML tools appear here.", None))
         self.text_edit_xml_tools_output.setProperty(u"role", QCoreApplication.translate("MainWindow", u"log", None))
         self.tab_widget_output.setTabText(self.tab_widget_output.indexOf(self.tab_output_xml), QCoreApplication.translate("MainWindow", u"XML tools", None))
+        self.text_edit_utilities_output.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Messages from the utilities appear here.", None))
+        self.text_edit_utilities_output.setProperty(u"role", QCoreApplication.translate("MainWindow", u"log", None))
+        self.tab_widget_output.setTabText(self.tab_widget_output.indexOf(self.tab_output_utilities), QCoreApplication.translate("MainWindow", u"Utilities", None))
     # retranslateUi
 

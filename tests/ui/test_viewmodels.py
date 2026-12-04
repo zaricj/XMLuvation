@@ -7,10 +7,10 @@ from pathlib import Path
 
 from xmluvation.domain.models import BuildCriteria, Operator, XPathPreset
 from xmluvation.infrastructure.settings_store import SettingsStore
-from xmluvation.presentation.viewmodels.csv_tools_vm import CsvToolsViewModel
 from xmluvation.presentation.viewmodels.csv_transforms_vm import CsvTransformsViewModel
 from xmluvation.presentation.viewmodels.export_vm import ExportViewModel
 from xmluvation.presentation.viewmodels.header_reader import HeaderReader
+from xmluvation.presentation.viewmodels.profile_cleanup_vm import ProfileCleanupViewModel
 from xmluvation.presentation.viewmodels.table_viewer_vm import TableViewerViewModel
 from xmluvation.presentation.viewmodels.xml_inspector_vm import XmlInspectorViewModel
 from xmluvation.presentation.viewmodels.xpath_workspace_vm import XPathWorkspaceViewModel
@@ -182,7 +182,7 @@ def test_cleanup_requires_confirmation(qtbot, runner, profiles_dir: Path, tmp_pa
     shutil.copytree(profiles_dir, folder)
     listing = tmp_path / "list.csv"
     listing.write_text("Profile\nProfile_Alpha\n", encoding="utf-8")
-    vm = CsvToolsViewModel(runner)
+    vm = ProfileCleanupViewModel(runner)
     plans = _collect(vm.cleanup_confirmation_requested)
     running = _collect(vm.cleanup_running_changed)
 

@@ -61,6 +61,11 @@ class ExportSpec:
     output: Path
     group_matches: bool
     max_workers: int
+    also_excel: bool = False  # also write ``output`` with an .xlsx suffix
+
+    @property
+    def excel_output(self) -> Path | None:
+        return self.output.with_suffix(".xlsx") if self.also_excel else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +86,9 @@ class ExportResult:
     cancelled: bool = False
     errors: list[FileError] = field(default_factory=list)
     unaligned_files: list[str] = field(default_factory=list)
+    excel_output: Path | None = None  # set when an Excel copy was written
+    excel_sheets: int = 0  # result sheets; more than 1 when Excel's row limit was reached
+    excel_truncated_cells: int = 0  # cells cut to Excel's 32,767 characters
 
 
 @dataclass(frozen=True, slots=True)

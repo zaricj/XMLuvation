@@ -19,6 +19,7 @@ from ..presentation.viewmodels.csv_tools_vm import CsvToolsViewModel
 from ..presentation.viewmodels.csv_transforms_vm import CsvTransformsViewModel
 from ..presentation.viewmodels.export_vm import ExportViewModel
 from ..presentation.viewmodels.presets_vm import PresetsViewModel
+from ..presentation.viewmodels.profile_cleanup_vm import ProfileCleanupViewModel
 from ..presentation.viewmodels.settings_vm import SettingsViewModel
 from ..presentation.viewmodels.table_viewer_vm import TableViewerViewModel
 from ..presentation.viewmodels.xml_inspector_vm import XmlInspectorViewModel
@@ -80,6 +81,7 @@ def build_main_window(
         csv_tools=CsvToolsViewModel(runner),
         transforms=CsvTransformsViewModel(runner),
         xml_tools=XmlToolsViewModel(runner),
+        cleanup=ProfileCleanupViewModel(runner),
         table=TableViewerViewModel(runner, settings),
         presets=PresetsViewModel(service),
         new_presets_vm=lambda: PresetsViewModel(service),
