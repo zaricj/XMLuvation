@@ -23,11 +23,13 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
+    QHeaderView,
     QInputDialog,
     QMainWindow,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
+    QTableWidgetItem,
     QTextEdit,
     QWidget,
 )
@@ -85,6 +87,10 @@ CONVERT_FILTER = (
 # Sidebar pages (order of list_widget_navigation / stacked_pages) and the output tab each uses.
 PAGE_EXTRACT, PAGE_XML_TOOLS, PAGE_CSV_TOOLS, PAGE_UTILITIES, PAGE_TABLE = range(5)
 _OUTPUT_TAB_FOR_PAGE = {PAGE_EXTRACT: 0, PAGE_CSV_TOOLS: 1, PAGE_XML_TOOLS: 2, PAGE_UTILITIES: 3}
+
+# Columns of the expressions table on the Extract page.
+_COL_EXPRESSION = 0
+_COL_HEADER = 1
 
 _GROUP_ON_HELP = """
         | Header 1 | Header 2      |
@@ -175,7 +181,7 @@ class MainWindow(QMainWindow):
         ui.label_base64_note.hide()
         ui.label_base64_error.hide()
         for widget in (
-            ui.list_widget_main_xpath_expressions,
+            ui.table_widget_xpath_expressions,
             ui.text_edit_xml_output,
             ui.text_edit_program_output,
             ui.text_edit_csv_output,
@@ -186,9 +192,21 @@ class MainWindow(QMainWindow):
         self._find_shortcut = QShortcut(QKeySequence(Qt.Modifier.CTRL | Qt.Key.Key_F), self)
         self._find_shortcut.activated.connect(self._toggle_find)
         ui.line_edit_xml_output_find_text.returnPressed.connect(self._find_from_keyboard)
+        self._setup_columns_table()
         ui.splitter_extract.setStretchFactor(0, 3)
         ui.splitter_extract.setStretchFactor(1, 2)
         self.resizeDocks([ui.dock_output], [170], Qt.Orientation.Vertical)
+
+    def _setup_columns_table(self) -> None:
+        table = self.ui.table_widget_xpath_expressions
+        header = table.horizontalHeader()
+        header.setSectionResizeMode(_COL_EXPRESSION, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(_COL_HEADER, QHeaderView.ResizeMode.Interactive)
+        header.resizeSection(_COL_HEADER, 200)
+        header.setMinimumSectionSize(80)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        table.verticalHeader().setDefaultSectionSize(26)
+        table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
 
     def _setup_navigation(self) -> None:
         ui = self.ui
@@ -296,11 +314,10 @@ class MainWindow(QMainWindow):
         inspector.tag_values_changed.connect(self._show_tag_values)
         inspector.attribute_values_changed.connect(self._show_attribute_values)
 
-        workspace.expressions_changed.connect(self._show_expressions)
-        workspace.headers_text_changed.connect(ui.line_edit_csv_headers_input.setText)
+        workspace.columns_changed.connect(self._show_columns)
         workspace.expression_input_changed.connect(ui.line_edit_xpath_builder.setText)
         workspace.recent_changed.connect(self._show_recent)
-        ui.line_edit_csv_headers_input.textChanged.connect(workspace.set_headers_text)
+        ui.table_widget_xpath_expressions.itemChanged.connect(self._column_cell_edited)
         self._show_recent(workspace.recent)
 
     def _read_xml(self) -> None:
@@ -342,10 +359,34 @@ class MainWindow(QMainWindow):
         _refill(self.ui.combobox_attribute_values, values)
         self.ui.combobox_attribute_values.setDisabled(not values)
 
-    def _show_expressions(self, expressions: list[str]) -> None:
-        widget = self.ui.list_widget_main_xpath_expressions
-        widget.clear()
-        widget.addItems(expressions)
+    def _show_columns(self, columns: list[tuple[str, str]]) -> None:
+        """Show the (expression, header) pairs, updating cells in place.
+
+        This also runs from ``itemChanged`` while a cell's edit is committed, so existing
+        items are reused rather than deleted.
+        """
+        table = self.ui.table_widget_xpath_expressions
+        table.blockSignals(True)
+        try:
+            table.setRowCount(len(columns))
+            for row, values in enumerate(columns):
+                for column, text in enumerate(values):
+                    item = table.item(row, column)
+                    if item is None:
+                        item = QTableWidgetItem()
+                        table.setItem(row, column, item)
+                    if item.text() != text:
+                        item.setText(text)
+                    item.setToolTip(text)
+        finally:
+            table.blockSignals(False)
+
+    def _column_cell_edited(self, item: QTableWidgetItem) -> None:
+        workspace = self.vms.workspace
+        if item.column() == _COL_EXPRESSION:
+            workspace.set_expression(item.row(), item.text())
+        else:
+            workspace.set_header(item.row(), item.text())
 
     def _show_recent(self, expressions: list[str]) -> None:
         menu = self.ui.recent_xpath_expressions_menu
@@ -403,7 +444,7 @@ class MainWindow(QMainWindow):
             lambda: export.start(
                 ui.line_edit_xml_folder_path_input.text(),
                 ui.line_edit_csv_output_path.text(),
-                ui.line_edit_csv_headers_input.text(),
+                workspace.headers,
                 workspace.expressions,
                 ui.checkbox_group_matches.isChecked(),
                 ui.checkbox_excel_output.isChecked(),
@@ -777,9 +818,7 @@ class MainWindow(QMainWindow):
 
     def _bind_context_menus(self) -> None:
         ui = self.ui
-        ui.list_widget_main_xpath_expressions.customContextMenuRequested.connect(
-            self._xpath_list_menu
-        )
+        ui.table_widget_xpath_expressions.customContextMenuRequested.connect(self._xpath_list_menu)
         ui.text_edit_xml_output.customContextMenuRequested.connect(self._xml_output_menu)
         ui.text_edit_program_output.customContextMenuRequested.connect(
             lambda pos: self._text_menu(ui.text_edit_program_output, pos)
@@ -810,15 +849,22 @@ class MainWindow(QMainWindow):
             actions[chosen]()
 
     def _xpath_list_menu(self, pos: QPoint) -> None:
-        widget = self.ui.list_widget_main_xpath_expressions
-        self._run_menu(
-            widget,
-            pos,
-            [
-                ("Remove Selected", lambda: self.vms.workspace.remove_at(widget.currentRow())),
-                ("Remove All", self.vms.workspace.remove_all),
-            ],
-        )
+        widget = self.ui.table_widget_xpath_expressions
+        item = widget.itemAt(pos)
+        entries: list[tuple[str, Callable[[], object]] | None] = []
+        if item is not None:
+            for label, column in (
+                ("Edit Expression", _COL_EXPRESSION),
+                ("Edit Header", _COL_HEADER),
+            ):
+                cell = widget.item(item.row(), column)
+                entries.append((label, lambda c=cell: widget.editItem(c)))
+            entries.append(None)
+        entries += [
+            ("Remove Selected", lambda: self.vms.workspace.remove_at(widget.currentRow())),
+            ("Remove All", self.vms.workspace.remove_all),
+        ]
+        self._run_menu(widget, pos, entries)
 
     def _xml_output_menu(self, pos: QPoint) -> None:
         widget = self.ui.text_edit_xml_output

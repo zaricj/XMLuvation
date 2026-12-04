@@ -141,7 +141,23 @@ def test_config_changes_refresh_menus(window) -> None:
     assert [a.text() for a in window.ui.paths_menu.actions()] == ["Exports"]
     window.ui.menu_autofill.actions()[0].trigger()
     assert window.vms.workspace.expressions == ["//a/@id"]
-    assert window.ui.line_edit_csv_headers_input.text() == "ID"
+    table = window.ui.table_widget_xpath_expressions
+    assert (table.item(0, 0).text(), table.item(0, 1).text()) == ("//a/@id", "ID")
+
+
+def test_editing_table_cells_updates_workspace(window) -> None:
+    workspace = window.vms.workspace
+    workspace.add_expressions("//a/@x, //b/@y")
+    table = window.ui.table_widget_xpath_expressions
+    assert table.rowCount() == 2
+    table.item(1, 1).setText("Second")
+    assert workspace.headers == ["a @x", "Second"]
+    table.item(0, 0).setText("//c/@z")
+    assert workspace.columns == [("//c/@z", "a @x"), ("//b/@y", "Second")]
+    table.item(0, 1).setText("")  # rejected: the cell shows the kept header again
+    assert table.item(0, 1).text() == "a @x" and workspace.headers[0] == "a @x"
+    workspace.remove_at(0)
+    assert table.rowCount() == 1 and table.item(0, 0).text() == "//b/@y"
 
 
 def test_comboboxes_follow_selected_tag(qtbot, window, xml_dir: Path) -> None:

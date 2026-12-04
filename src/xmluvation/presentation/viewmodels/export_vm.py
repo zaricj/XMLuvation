@@ -41,7 +41,7 @@ class ExportViewModel(ViewModel):
         self,
         folder: str,
         output: str,
-        headers_text: str,
+        headers: Sequence[str],
         expressions: Sequence[str],
         group_matches: bool,
         also_excel: bool = False,
@@ -50,7 +50,7 @@ class ExportViewModel(ViewModel):
             return
         try:
             spec = make_spec(
-                folder, expressions, headers_text, output, group_matches, also_excel=also_excel
+                folder, expressions, headers, output, group_matches, also_excel=also_excel
             )
         except XMLuvationError as exc:
             self.report_error(exc)

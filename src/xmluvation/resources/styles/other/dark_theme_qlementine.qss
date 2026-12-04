@@ -708,3 +708,10 @@ QTreeView::branch:open:has-children:!has-siblings,
 QTreeView::branch:open:has-children:has-siblings {
     image: url(:/images/branch-open.png);
 }
+
+/* Denser item views, e.g. the expression/header table on the Extract page. */
+QTableView[role="compact"],
+QTableView[role="compact"] QHeaderView::section,
+QTableView[role="compact"] QLineEdit {
+    font-size: 9pt;
+}

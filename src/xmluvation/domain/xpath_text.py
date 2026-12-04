@@ -177,7 +177,8 @@ def generate_header(xpath: str, criteria: BuildCriteria | None, existing: Sequen
         base = _header_from_criteria(criteria.normalized())
     else:
         base = _header_from_xpath(xpath)
-    # Headers are stored comma-separated, so a generated header must not contain commas.
+    # Headers are often typed comma-separated (e.g. in the presets manager), so a
+    # generated header avoids commas.
     base = " ".join(base.replace(",", " ").split()) or "Header"
     taken = {h.strip() for h in existing}
     header, counter = base, 2

@@ -746,7 +746,7 @@ Ctrl+J toggles output</string>
                                 <item>
                                   <widget class="QLabel" name="label_card_expressions_hint">
                                     <property name="text">
-                                      <string>Each expression becomes one CSV column. Right-click an entry to remove it.</string>
+                                      <string>Each expression becomes one CSV column. Double-click an expression or header to edit it; right-click an entry to remove it.</string>
                                     </property>
                                     <property name="wordWrap">
                                       <bool>true</bool>
@@ -757,22 +757,56 @@ Ctrl+J toggles output</string>
                                   </widget>
                                 </item>
                                 <item>
-                                  <widget class="QListWidget" name="list_widget_main_xpath_expressions">
+                                  <widget class="QTableWidget" name="table_widget_xpath_expressions">
                                     <property name="minimumSize">
                                       <size>
                                         <width>0</width>
                                         <height>140</height>
                                       </size>
                                     </property>
+                                    <property name="editTriggers">
+                                      <set>QAbstractItemView::EditTrigger::DoubleClicked|QAbstractItemView::EditTrigger::EditKeyPressed|QAbstractItemView::EditTrigger::SelectedClicked</set>
+                                    </property>
                                     <property name="alternatingRowColors">
                                       <bool>true</bool>
                                     </property>
-                                    <property name="uniformItemSizes">
-                                      <bool>true</bool>
+                                    <property name="selectionMode">
+                                      <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
                                     </property>
-                                    <property name="sortingEnabled">
+                                    <property name="selectionBehavior">
+                                      <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+                                    </property>
+                                    <property name="showGrid">
                                       <bool>false</bool>
                                     </property>
+                                    <property name="wordWrap">
+                                      <bool>false</bool>
+                                    </property>
+                                    <property name="cornerButtonEnabled">
+                                      <bool>false</bool>
+                                    </property>
+                                    <property name="columnCount">
+                                      <number>2</number>
+                                    </property>
+                                    <property name="role" stdset="0">
+                                      <string>compact</string>
+                                    </property>
+                                    <attribute name="horizontalHeaderHighlightSections">
+                                      <bool>false</bool>
+                                    </attribute>
+                                    <attribute name="verticalHeaderVisible">
+                                      <bool>false</bool>
+                                    </attribute>
+                                    <column>
+                                      <property name="text">
+                                        <string>XPath expression</string>
+                                      </property>
+                                    </column>
+                                    <column>
+                                      <property name="text">
+                                        <string>Column header</string>
+                                      </property>
+                                    </column>
                                   </widget>
                                 </item>
                               </layout>
@@ -839,26 +873,6 @@ Ctrl+J toggles output</string>
                                       <number>4</number>
                                     </property>
                                     <item row="0" column="0">
-                                      <widget class="QLabel" name="label_csv_headers_info">
-                                        <property name="text">
-                                          <string>Column headers</string>
-                                        </property>
-                                        <property name="role" stdset="0">
-                                          <string>field-label</string>
-                                        </property>
-                                      </widget>
-                                    </item>
-                                    <item row="0" column="1">
-                                      <widget class="QLineEdit" name="line_edit_csv_headers_input">
-                                        <property name="placeholderText">
-                                          <string>One header per expression, comma-separated</string>
-                                        </property>
-                                        <property name="clearButtonEnabled">
-                                          <bool>true</bool>
-                                        </property>
-                                      </widget>
-                                    </item>
-                                    <item row="1" column="0">
                                       <widget class="QLabel" name="label_csv_output">
                                         <property name="text">
                                           <string>Output file</string>
@@ -868,7 +882,7 @@ Ctrl+J toggles output</string>
                                         </property>
                                       </widget>
                                     </item>
-                                    <item row="1" column="1">
+                                    <item row="0" column="1">
                                       <layout class="QHBoxLayout" name="layout_csv_output">
                                         <property name="spacing">
                                           <number>8</number>
@@ -907,7 +921,7 @@ Ctrl+J toggles output</string>
                                         </item>
                                       </layout>
                                     </item>
-                                    <item row="2" column="0">
+                                    <item row="1" column="0">
                                       <widget class="QLabel" name="label_options">
                                         <property name="text">
                                           <string>Options</string>
@@ -917,7 +931,7 @@ Ctrl+J toggles output</string>
                                         </property>
                                       </widget>
                                     </item>
-                                    <item row="2" column="1">
+                                    <item row="1" column="1">
                                       <layout class="QHBoxLayout" name="layout_export_options">
                                         <property name="spacing">
                                           <number>8</number>

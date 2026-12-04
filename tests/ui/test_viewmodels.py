@@ -31,7 +31,7 @@ def test_add_expression_generates_header_and_recent(settings: SettingsStore) -> 
     criteria = BuildCriteria("filter", "", "id", "", Operator.EQUALS)
     assert vm.add_expressions("//filter[@id]/@id", criteria)
     assert vm.expressions == ["//filter[@id]/@id"]
-    assert vm.headers_text == "filter @id"
+    assert vm.headers == ["filter @id"]
     assert vm.recent == ["//filter[@id]/@id"]
     assert settings.recent_xpath_expressions == ["//filter[@id]/@id"]
     assert inputs[-1] == ""  # input cleared
@@ -54,47 +54,68 @@ def test_comma_input_is_all_or_nothing(settings: SettingsStore) -> None:
     assert vm.expressions == []
     assert vm.add_expressions("//a/@x, //b/@y, concat(//c, 'd,e')")
     assert vm.expressions == ["//a/@x", "//b/@y", "concat(//c, 'd,e')"]
-    assert vm.headers_text == "a @x, b @y, c 'd e')"
-    assert len(vm.headers_text.split(",")) == len(vm.expressions)
+    assert vm.headers == ["a @x", "b @y", "c 'd e')"]
 
 
-def test_header_text_keeps_user_edits_and_never_appends_none(settings: SettingsStore) -> None:
+def test_generated_headers_are_unique(settings: SettingsStore) -> None:
     vm = XPathWorkspaceViewModel(settings)
-    vm.set_headers_text("My Header")
     vm.add_expressions("//x/@y")
     vm.add_expressions("//other/x/@y")
-    assert vm.headers_text == "My Header, x @y, x @y (2)"
-    assert "None" not in vm.headers_text
+    assert vm.columns == [("//x/@y", "x @y"), ("//other/x/@y", "x @y (2)")]
+
+
+def test_edit_header(settings: SettingsStore) -> None:
+    vm = XPathWorkspaceViewModel(settings)
+    changes = _collect(vm.columns_changed)
+    vm.add_expressions("//a/@x, //b/@y")
+    assert vm.set_header(1, "  My, Header ")
+    assert vm.headers == ["a @x", "My, Header"]  # commas are allowed in a header
+    assert not vm.set_header(0, "   ")
+    assert vm.headers == ["a @x", "My, Header"]
+    assert changes[-1] == vm.columns  # the view is told to show the kept header again
+    assert not vm.set_header(5, "X")
+
+
+def test_edit_expression(settings: SettingsStore) -> None:
+    vm = XPathWorkspaceViewModel(settings)
+    notes = _collect(vm.notify)
+    changes = _collect(vm.columns_changed)
+    vm.add_expressions("//a/@x, //b/@y")
+    vm.set_header(0, "A")
+    assert vm.set_expression(0, " //c/@z ")
+    assert vm.columns == [("//c/@z", "A"), ("//b/@y", "b @y")]  # the header stays
+    assert vm.recent[0] == "//c/@z"
+    assert not vm.set_expression(0, "//b/@y")
+    assert notes[-1][1] == "Duplicate XPath Expression"
+    assert not vm.set_expression(0, "//c[")
+    assert notes[-1][1] == "XPathSyntaxError"
+    assert not vm.set_expression(0, "")
+    assert vm.expressions == ["//c/@z", "//b/@y"]
+    assert changes[-1] == vm.columns
 
 
 def test_remove_and_presets(settings: SettingsStore) -> None:
     vm = XPathWorkspaceViewModel(settings)
     logs = _collect(vm.log_appended)
     vm.apply_preset(XPathPreset("P", ("//a/@x", "//b/@y"), ("A", "B")))
-    assert vm.headers_text == "A, B"
+    assert vm.headers == ["A", "B"]
     vm.remove_at(0)
     assert vm.expressions == ["//b/@y"] and logs[-1] == "Removed item: //a/@x at row 0"
-    assert vm.headers_text == "B"  # the removed expression's header goes with it
+    assert vm.headers == ["B"]  # the removed expression's header goes with it
     vm.remove_at(-1)
     assert logs[-1] == "No item selected to delete."
     vm.remove_all()
-    assert vm.expressions == [] and vm.headers_text == ""
+    assert vm.expressions == [] and vm.headers == []
 
 
-def test_remove_keeps_headers_that_do_not_pair_up(settings: SettingsStore) -> None:
+def test_preset_headers_that_do_not_pair_up(settings: SettingsStore) -> None:
     vm = XPathWorkspaceViewModel(settings)
     logs = _collect(vm.log_appended)
     vm.apply_preset(XPathPreset("P", ("//a/@x", "//b/@y"), ("A", "B", "C")))
-    vm.remove_at(1)
-    assert vm.headers_text == "A, B, C"
-    assert "left unchanged" in logs[-1]
-
-
-def test_remove_all_clears_a_one_letter_header(settings: SettingsStore) -> None:
-    vm = XPathWorkspaceViewModel(settings)
-    vm.apply_preset(XPathPreset("P", ("//a/@x",), ("A",)))
-    vm.remove_all()
-    assert vm.headers_text == ""
+    assert vm.headers == ["A", "B"]
+    assert "check the column headers" in logs[-1]
+    vm.apply_preset(XPathPreset("Q", ("//a/@x", "//b/@y"), ("A",)))
+    assert vm.headers == ["A", "b @y"]
 
 
 def test_recent_keeps_ten_newest(settings: SettingsStore) -> None:
@@ -123,7 +144,7 @@ def test_export_vm_runs_and_reports(qtbot, runner, profiles_dir: Path, tmp_path:
     replaced = _collect(vm.log_replaced)
     running = _collect(vm.running_changed)
     out = tmp_path / "out.csv"
-    vm.start(str(profiles_dir), str(out), "ID", ["//field/filter/@id"], False)
+    vm.start(str(profiles_dir), str(out), ["ID"], ["//field/filter/@id"], False)
     qtbot.waitUntil(lambda: running[-1:] == [False], timeout=10000)
     assert running == [True, False]
     assert "CSV export completed successfully!" in replaced[-1]
@@ -134,7 +155,7 @@ def test_export_vm_validation_warns_without_starting(runner, tmp_path: Path) -> 
     vm = ExportViewModel(runner)
     notes = _collect(vm.notify)
     running = _collect(vm.running_changed)
-    vm.start(str(tmp_path), "", "A", ["//a"], False)
+    vm.start(str(tmp_path), "", ["A"], ["//a"], False)
     assert notes[-1][:2] == ("warning", "Invalid CSV Output")
     assert running == []
 

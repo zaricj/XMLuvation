@@ -32,7 +32,7 @@ def main() -> None:
     parser.add_argument("--memory", action="store_true", help="trace peak memory (slower)")
     args = parser.parse_args()
 
-    headers = ", ".join(f"C{i}" for i in range(len(args.xpath)))
+    headers = [f"C{i}" for i in range(len(args.xpath))]
     with tempfile.TemporaryDirectory() as tmp:
         for workers in args.workers:
             out = Path(tmp) / f"bench_{workers}.csv"

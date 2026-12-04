@@ -19,7 +19,7 @@ from xmluvation.domain.errors import InvalidXPathError, OutputFileError, Validat
 
 
 def _spec(folder: Path, out: Path, xpaths: list[str], headers: list[str], group: bool):
-    return make_spec(str(folder), xpaths, ", ".join(headers), str(out), group, 4)
+    return make_spec(str(folder), xpaths, headers, str(out), group, 4)
 
 
 @pytest.mark.parametrize("group", [False, True])
@@ -224,15 +224,16 @@ def test_cancel_stops_early(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("xpaths", "headers", "output", "title"),
     [
-        (["//a/@id"], "ID", "", "Invalid CSV Output"),
-        (["//a/@id"], "ID", "out.txt", "CSV Output Path is Invalid"),
-        ([], "", "out.csv", "No XPath Expressions"),
-        (["//a/@id", "//b/@id"], "ID", "out.csv", "Header/XPath Length Mismatch"),
-        (["//a/@id", "//b/@id"], "ID, ID", "out.csv", "Duplicate CSV Headers"),
+        (["//a/@id"], ["ID"], "", "Invalid CSV Output"),
+        (["//a/@id"], ["ID"], "out.txt", "CSV Output Path is Invalid"),
+        ([], [], "out.csv", "No XPath Expressions"),
+        (["//a/@id", "//b/@id"], ["ID"], "out.csv", "Header/XPath Length Mismatch"),
+        (["//a/@id", "//b/@id"], ["ID", " "], "out.csv", "Missing CSV Header"),
+        (["//a/@id", "//b/@id"], ["ID", "ID "], "out.csv", "Duplicate CSV Headers"),
     ],
 )
 def test_validation(
-    tmp_path: Path, xpaths: list[str], headers: str, output: str, title: str
+    tmp_path: Path, xpaths: list[str], headers: list[str], output: str, title: str
 ) -> None:
     out = str(tmp_path / output) if output else ""
     with pytest.raises(ValidationError) as info:
@@ -242,12 +243,12 @@ def test_validation(
 
 def test_validation_rejects_missing_folder(tmp_path: Path) -> None:
     with pytest.raises(ValidationError, match="valid XML folder"):
-        make_spec(str(tmp_path / "missing"), ["//a"], "A", str(tmp_path / "o.csv"), False)
+        make_spec(str(tmp_path / "missing"), ["//a"], ["A"], str(tmp_path / "o.csv"), False)
 
 
 def test_validation_rejects_invalid_xpath(tmp_path: Path) -> None:
     with pytest.raises(InvalidXPathError):
-        make_spec(str(tmp_path), ["//a[@"], "A", str(tmp_path / "o.csv"), False)
+        make_spec(str(tmp_path), ["//a[@"], ["A"], str(tmp_path / "o.csv"), False)
 
 
 def test_inflight_byte_budget_limits_concurrency(tmp_path: Path, monkeypatch) -> None:
@@ -289,7 +290,7 @@ def test_inflight_byte_budget_limits_concurrency(tmp_path: Path, monkeypatch) ->
 
 
 def _excel_spec(folder: Path, out: Path, xpaths: list[str], headers: list[str], group: bool):
-    return make_spec(str(folder), xpaths, ", ".join(headers), str(out), group, 4, also_excel=True)
+    return make_spec(str(folder), xpaths, headers, str(out), group, 4, also_excel=True)
 
 
 def _sheet_rows(path: Path, sheet: str) -> list[list[str]]:

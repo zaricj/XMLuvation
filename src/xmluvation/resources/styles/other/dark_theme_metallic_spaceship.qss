@@ -6,7 +6,7 @@
  * Widgets opt into styles with the dynamic "role" property set in the .ui files:
  *   sidebar, nav, page, page-title, card, card-title, hint, field-label, status, link,
  *   code, log, primary, accent, danger, flat, transparent, dock, segmented, result,
- *   result-title, error.
+ *   result-title, error, compact.
  * Spacing scale: 4 / 8 / 12 / 16 / 24 px. Radius: 6 px controls, 10 px cards.
  */
 
@@ -657,4 +657,11 @@ QLabel[role="error"] {
 
 QMessageBox QLabel {
     background: transparent;
+}
+
+/* Denser item views, e.g. the expression/header table on the Extract page. */
+QTableView[role="compact"],
+QTableView[role="compact"] QHeaderView::section,
+QTableView[role="compact"] QLineEdit {
+    font-size: 9pt;
 }

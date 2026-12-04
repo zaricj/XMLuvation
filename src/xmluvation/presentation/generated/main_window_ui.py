@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QMenuBar, QPlainTextEdit, QProgressBar, QPushButton,
     QRadioButton, QScrollArea, QSizePolicy, QSpacerItem,
     QSpinBox, QSplitter, QStackedWidget, QStatusBar,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+    QTabWidget, QTableWidget, QTableWidgetItem, QTextEdit,
+    QVBoxLayout, QWidget)
 
 from xmluvation.presentation.widgets.busy_bar import BusyBar
 from xmluvation.presentation.widgets.data_table import DataTableView
@@ -383,14 +384,27 @@ class Ui_MainWindow(object):
 
         self.layout_card_expressions.addWidget(self.label_card_expressions_hint)
 
-        self.list_widget_main_xpath_expressions = QListWidget(self.card_expressions)
-        self.list_widget_main_xpath_expressions.setObjectName(u"list_widget_main_xpath_expressions")
-        self.list_widget_main_xpath_expressions.setMinimumSize(QSize(0, 140))
-        self.list_widget_main_xpath_expressions.setAlternatingRowColors(True)
-        self.list_widget_main_xpath_expressions.setUniformItemSizes(True)
-        self.list_widget_main_xpath_expressions.setSortingEnabled(False)
+        self.table_widget_xpath_expressions = QTableWidget(self.card_expressions)
+        if (self.table_widget_xpath_expressions.columnCount() < 2):
+            self.table_widget_xpath_expressions.setColumnCount(2)
+        __qtablewidgetitem = QTableWidgetItem()
+        self.table_widget_xpath_expressions.setHorizontalHeaderItem(0, __qtablewidgetitem)
+        __qtablewidgetitem1 = QTableWidgetItem()
+        self.table_widget_xpath_expressions.setHorizontalHeaderItem(1, __qtablewidgetitem1)
+        self.table_widget_xpath_expressions.setObjectName(u"table_widget_xpath_expressions")
+        self.table_widget_xpath_expressions.setMinimumSize(QSize(0, 140))
+        self.table_widget_xpath_expressions.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.SelectedClicked)
+        self.table_widget_xpath_expressions.setAlternatingRowColors(True)
+        self.table_widget_xpath_expressions.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table_widget_xpath_expressions.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table_widget_xpath_expressions.setShowGrid(False)
+        self.table_widget_xpath_expressions.setWordWrap(False)
+        self.table_widget_xpath_expressions.setCornerButtonEnabled(False)
+        self.table_widget_xpath_expressions.setColumnCount(2)
+        self.table_widget_xpath_expressions.horizontalHeader().setHighlightSections(False)
+        self.table_widget_xpath_expressions.verticalHeader().setVisible(False)
 
-        self.layout_card_expressions.addWidget(self.list_widget_main_xpath_expressions)
+        self.layout_card_expressions.addWidget(self.table_widget_xpath_expressions)
 
 
         self.layout_scroll_extract_contents.addWidget(self.card_expressions)
@@ -414,21 +428,10 @@ class Ui_MainWindow(object):
         self.layout_export_form.setHorizontalSpacing(10)
         self.layout_export_form.setVerticalSpacing(10)
         self.layout_export_form.setContentsMargins(0, 4, 0, 4)
-        self.label_csv_headers_info = QLabel(self.card_export)
-        self.label_csv_headers_info.setObjectName(u"label_csv_headers_info")
-
-        self.layout_export_form.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_csv_headers_info)
-
-        self.line_edit_csv_headers_input = QLineEdit(self.card_export)
-        self.line_edit_csv_headers_input.setObjectName(u"line_edit_csv_headers_input")
-        self.line_edit_csv_headers_input.setClearButtonEnabled(True)
-
-        self.layout_export_form.setWidget(0, QFormLayout.ItemRole.FieldRole, self.line_edit_csv_headers_input)
-
         self.label_csv_output = QLabel(self.card_export)
         self.label_csv_output.setObjectName(u"label_csv_output")
 
-        self.layout_export_form.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_csv_output)
+        self.layout_export_form.setWidget(0, QFormLayout.ItemRole.LabelRole, self.label_csv_output)
 
         self.layout_csv_output = QHBoxLayout()
         self.layout_csv_output.setSpacing(8)
@@ -446,12 +449,12 @@ class Ui_MainWindow(object):
         self.layout_csv_output.addWidget(self.button_browse_csv)
 
 
-        self.layout_export_form.setLayout(1, QFormLayout.ItemRole.FieldRole, self.layout_csv_output)
+        self.layout_export_form.setLayout(0, QFormLayout.ItemRole.FieldRole, self.layout_csv_output)
 
         self.label_options = QLabel(self.card_export)
         self.label_options.setObjectName(u"label_options")
 
-        self.layout_export_form.setWidget(2, QFormLayout.ItemRole.LabelRole, self.label_options)
+        self.layout_export_form.setWidget(1, QFormLayout.ItemRole.LabelRole, self.label_options)
 
         self.layout_export_options = QHBoxLayout()
         self.layout_export_options.setSpacing(8)
@@ -478,7 +481,7 @@ class Ui_MainWindow(object):
         self.layout_export_options.addWidget(self.button_pass_csv_to_converter)
 
 
-        self.layout_export_form.setLayout(2, QFormLayout.ItemRole.FieldRole, self.layout_export_options)
+        self.layout_export_form.setLayout(1, QFormLayout.ItemRole.FieldRole, self.layout_export_options)
 
 
         self.layout_card_export.addLayout(self.layout_export_form)
@@ -2521,14 +2524,16 @@ class Ui_MainWindow(object):
         self.card_expressions.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card", None))
         self.label_card_expressions_title.setText(QCoreApplication.translate("MainWindow", u"Expressions to export", None))
         self.label_card_expressions_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card-title", None))
-        self.label_card_expressions_hint.setText(QCoreApplication.translate("MainWindow", u"Each expression becomes one CSV column. Right-click an entry to remove it.", None))
+        self.label_card_expressions_hint.setText(QCoreApplication.translate("MainWindow", u"Each expression becomes one CSV column. Double-click an expression or header to edit it; right-click an entry to remove it.", None))
         self.label_card_expressions_hint.setProperty(u"role", QCoreApplication.translate("MainWindow", u"hint", None))
+        ___qtablewidgetitem = self.table_widget_xpath_expressions.horizontalHeaderItem(0)
+        ___qtablewidgetitem.setText(QCoreApplication.translate("MainWindow", u"XPath expression", None))
+        ___qtablewidgetitem1 = self.table_widget_xpath_expressions.horizontalHeaderItem(1)
+        ___qtablewidgetitem1.setText(QCoreApplication.translate("MainWindow", u"Column header", None))
+        self.table_widget_xpath_expressions.setProperty(u"role", QCoreApplication.translate("MainWindow", u"compact", None))
         self.card_export.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card", None))
         self.label_card_export_title.setText(QCoreApplication.translate("MainWindow", u"Export", None))
         self.label_card_export_title.setProperty(u"role", QCoreApplication.translate("MainWindow", u"card-title", None))
-        self.label_csv_headers_info.setText(QCoreApplication.translate("MainWindow", u"Column headers", None))
-        self.label_csv_headers_info.setProperty(u"role", QCoreApplication.translate("MainWindow", u"field-label", None))
-        self.line_edit_csv_headers_input.setPlaceholderText(QCoreApplication.translate("MainWindow", u"One header per expression, comma-separated", None))
         self.label_csv_output.setText(QCoreApplication.translate("MainWindow", u"Output file", None))
         self.label_csv_output.setProperty(u"role", QCoreApplication.translate("MainWindow", u"field-label", None))
         self.line_edit_csv_output_path.setPlaceholderText(QCoreApplication.translate("MainWindow", u"Where to save the CSV file", None))

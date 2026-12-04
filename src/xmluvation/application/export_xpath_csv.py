@@ -20,7 +20,7 @@ from pathlib import Path
 from ..domain.errors import OutputFileError, ValidationError, XmlParseError
 from ..domain.models import ExportResult, ExportSpec, FileError
 from ..domain.rows import FILENAME_COLUMN, column_name, csv_columns
-from ..domain.xpath_text import duplicate_headers, is_value_xpath, parse_headers
+from ..domain.xpath_text import duplicate_headers, is_value_xpath
 from ..infrastructure.excel_report import EXCEL_MAX_CELL_CHARS, ExcelReportWriter, ExtraSheet
 from ..infrastructure.xml_engine import (
     FileOutcome,
@@ -49,7 +49,7 @@ def default_worker_count() -> int:
 def make_spec(
     folder: str,
     xpaths: Sequence[str],
-    headers_text: str,
+    headers: Sequence[str],
     output: str,
     group_matches: bool,
     max_workers: int | None = None,
@@ -75,17 +75,18 @@ def make_spec(
         raise ValidationError(
             "Please add at least one XPath expression.", title="No XPath Expressions"
         )
-    headers = parse_headers(headers_text)
-    if not headers:
-        raise ValidationError(
-            "No headers or XPath expressions found. Please add expressions and headers.",
-            title="Empty Configuration",
-        )
+    headers = [h.strip() for h in headers]
     if len(headers) != len(xpaths):
         raise ValidationError(
             f"CSV headers length ({len(headers)}) doesn't match XPath expressions "
             f"length ({len(xpaths)})",
             title="Header/XPath Length Mismatch",
+        )
+    missing = [x for x, h in zip(xpaths, headers, strict=True) if not h]
+    if missing:
+        raise ValidationError(
+            f"Each XPath expression needs a column header.\nMissing a header: {', '.join(missing)}",
+            title="Missing CSV Header",
         )
     duplicates = duplicate_headers(headers)
     if duplicates:
